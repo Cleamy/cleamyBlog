@@ -34,7 +34,6 @@ jobs:
       - name: Install and Build
         run: |
           npm install --legacy-peer-deps
-          ls node_modules/.bin/
           npx --no-install astro build --site "${{ steps.pages.outputs.origin }}" --base "${{ steps.pages.outputs.base_path }}"
 
       - name: Upload artifact
