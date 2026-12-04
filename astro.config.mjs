@@ -5,7 +5,7 @@ import tailwind from '@astrojs/tailwind';
 
 export default defineConfig({
   site: 'https://cleamy.github.io',
-  base: '/cleamyBlog',
+  base: '/',
   integrations: [
     mdx(),
     sitemap(),
