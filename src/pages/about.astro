@@ -1,0 +1,68 @@
+﻿---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="关于" description="关于我和这个博客">
+  <div class="container-page py-12 max-w-3xl">
+    <div class="text-center mb-12">
+      <div class="w-24 h-24 rounded-full bg-gradient-to-br from-accent to-accent-dark flex items-center justify-center text-white font-hand text-4xl shadow-paper mx-auto mb-5 -rotate-3">
+        C
+      </div>
+      <h1 class="text-4xl md:text-5xl font-bold mb-3">
+        <span class="hand-underline">关于 Cleamy</span>
+      </h1>
+      <p class="font-hand text-xl text-accent opacity-70">Hello World 👋</p>
+    </div>
+
+    <div class="paper-card p-8 md:p-10 space-y-6 leading-relaxed">
+      <p>
+        你好！我是 <span class="font-hand text-2xl text-accent">Cleamy</span>，
+        一名热爱写代码和做东西的全栈开发者。
+      </p>
+      <p>
+        这个博客就像我的<strong>在线便签本</strong>，随手记录学习中遇到的有趣知识点、
+        踩过的坑、读过的好书，还有一些生活中的碎碎念。
+        所有文章都是我自己学习过程的真实记录，没有模板化的空话套话。
+      </p>
+
+      <div class="flex justify-center">
+        <div class="border-t border-dashed border-[var(--color-border)] w-24"></div>
+      </div>
+
+      <h2 class="font-hand text-2xl text-accent">技术栈</h2>
+      <div class="flex flex-wrap gap-2">
+        {['TypeScript', 'React', 'Vue', 'Node.js', 'Python', 'Go', 'Rust', 'Astro', 'Tailwind CSS', 'PostgreSQL', 'Docker'].map((t) => (
+          <span class="px-3 py-1 rounded-lg bg-[var(--color-bg)] border border-[var(--color-border)] text-sm">{t}</span>
+        ))}
+      </div>
+
+      <h2 class="font-hand text-2xl text-accent">联系我</h2>
+      <p>
+        有什么想聊的？欢迎通过以下方式找到我：
+      </p>
+      <ul class="space-y-2 pl-0">
+        <li class="flex items-center gap-3">
+          <span class="font-hand text-accent w-16">Email</span>
+          <a href="mailto:cleamy@example.com" class="text-[var(--color-text-secondary)] hover:text-accent">cleamy@example.com</a>
+        </li>
+        <li class="flex items-center gap-3">
+          <span class="font-hand text-accent w-16">GitHub</span>
+          <a href="https://github.com/" class="text-[var(--color-text-secondary)] hover:text-accent">github.com/cleamy</a>
+        </li>
+        <li class="flex items-center gap-3">
+          <span class="font-hand text-accent w-16">RSS</span>
+          <a href="/rss.xml" class="text-[var(--color-text-secondary)] hover:text-accent">订阅更新</a>
+        </li>
+      </ul>
+
+      <div class="flex justify-center pt-4">
+        <div class="inline-block relative">
+          <div class="absolute -inset-2 bg-sticky-yellow -rotate-2 rounded-lg opacity-80" style="z-index:-1;"></div>
+          <span class="font-hand text-xl text-accent px-4 py-2">
+            ✎ 谢谢来访，记得常来看看 ~
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

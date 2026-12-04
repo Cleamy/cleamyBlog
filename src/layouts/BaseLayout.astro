@@ -1,0 +1,133 @@
+---
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import BackToTop from '../components/BackToTop.astro';
+import '../styles/global.css';
+
+const { title, description, inArticle } = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+    {title && <title>{title} | Cleamy's Notes</title>}
+    {!title && <title>Cleamy's Notes · 便签集</title>}
+    {description && <meta name="description" content={description} />}
+    <meta name="author" content="Cleamy" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Kalam:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+    <script is:inline>
+      (function() {
+        try {
+          if (localStorage.getItem('theme') === 'dark' ||
+              (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
+    <div class="relative z-10">
+      <Navbar />
+      <main class="pt-20 relative">
+        <slot />
+      </main>
+      <Footer />
+    </div>
+
+    {!inArticle && <BackToTop />}
+
+    <script>
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      }
+      document.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-theme-toggle]');
+        if (t) toggleTheme();
+      });
+
+      (function() {
+        const els = document.querySelectorAll('.reveal');
+        if (els.length === 0) return;
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              io.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+        els.forEach((el) => io.observe(el));
+      })();
+
+      (function() {
+        const pres = document.querySelectorAll('.prose-blog pre, .prose-blog pre.astro-code');
+        pres.forEach(function(pre) {
+          if (pre.parentElement && pre.parentElement.classList.contains('code-block-wrapper')) return;
+
+          const lang = pre.getAttribute('data-language') ||
+                       (pre.querySelector('code') ? (pre.querySelector('code').className.match(/language-(\w+)/) || [])[1] : null) ||
+                       'plaintext';
+          const wrapper = document.createElement('div');
+          wrapper.className = 'code-block-wrapper';
+          const header = document.createElement('div');
+          header.className = 'code-block-header';
+          const langLabel = document.createElement('span');
+          langLabel.className = 'code-block-lang';
+          langLabel.textContent = lang.toLowerCase();
+          const copyBtn = document.createElement('button');
+          copyBtn.className = 'code-copy-btn';
+          copyBtn.type = 'button';
+          copyBtn.innerHTML = '📋 <span class="code-copy-text">copy</span>';
+          copyBtn.addEventListener('click', function() {
+            const codeEl = pre.querySelector('code') || pre;
+            const text = codeEl.innerText;
+            navigator.clipboard.writeText(text).then(function() {
+              copyBtn.classList.add('copied');
+              copyBtn.querySelector('.code-copy-text').textContent = 'copied!';
+              setTimeout(function() {
+                copyBtn.classList.remove('copied');
+                copyBtn.querySelector('.code-copy-text').textContent = 'copy';
+              }, 1600);
+            }, function() {
+              const ta = document.createElement('textarea');
+              ta.value = text;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              copyBtn.classList.add('copied');
+              copyBtn.querySelector('.code-copy-text').textContent = 'copied!';
+              setTimeout(function() {
+                copyBtn.classList.remove('copied');
+                copyBtn.querySelector('.code-copy-text').textContent = 'copy';
+              }, 1600);
+            });
+          });
+          const macDots = document.createElement('span');
+          macDots.className = 'code-mac-dots';
+          ['#ff5f57', '#febc2e', '#28c840'].forEach(function(c) {
+            const dot = document.createElement('i');
+            dot.style.background = c;
+            macDots.appendChild(dot);
+          });
+          header.appendChild(macDots);
+          header.appendChild(langLabel);
+          header.appendChild(copyBtn);
+          pre.parentNode.insertBefore(wrapper, pre);
+          wrapper.appendChild(header);
+          wrapper.appendChild(pre);
+        });
+      })();
+    </script>
+  </body>
+</html>

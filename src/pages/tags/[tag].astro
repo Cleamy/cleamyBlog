@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
+
+export async function getStaticPaths() {
+  const blog = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
+  const validBlog = blog.filter((p) => {
+    const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+    return !isNaN(d.getTime());
+  });
+  const tags = new Map();
+  for (const post of validBlog) {
+    for (const tag of (post.data.tags || [])) {
+      if (!tags.has(tag)) tags.set(tag, []);
+      tags.get(tag).push(post);
+    }
+  }
+  return [...tags.entries()].map(([tag, posts]) => ({
+    params: { tag },
+    props: {
+      tag,
+      posts: posts.sort((a, b) => {
+        const ad = a.data.date instanceof Date ? a.data.date : new Date(a.data.date);
+        const bd = b.data.date instanceof Date ? b.data.date : new Date(b.data.date);
+        return bd.valueOf() - ad.valueOf();
+      }),
+    },
+  }));
+}
+
+const { tag, posts } = Astro.props;
+---
+
+<BaseLayout title={`标签: ${tag}`} description={`标签「${tag}」下的所有文章`}>
+  <div class="container-page py-12">
+    <div class="mb-10 text-center">
+      <div class="inline-block relative mb-4">
+        <div class="absolute -inset-3 bg-sticky-pink rotate-1 rounded-lg opacity-80" style="z-index:-1;"></div>
+        <span class="font-hand text-accent text-lg">Tag</span>
+      </div>
+      <h1 class="text-4xl md:text-5xl font-bold mb-3">
+        <span class="font-mono text-accent">#</span>
+        <span class="hand-underline">${tag}</span>
+      </h1>
+      <p class="text-[var(--color-text-secondary)] font-hand text-xl">共 ${posts.length} 篇便签</p>
+    </div>
+
+    <div class="space-y-3 max-w-3xl mx-auto">
+      {posts.map((post) => {
+        const safeDate = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
+        const formattedDate = format(safeDate, 'yyyy.MM.dd');
+        const slug = post.slug.replace(/\//g, '-');
+        return (
+          <a href={`/posts/${slug}`} class="paper-card p-4 md:p-5 flex items-center gap-4 group hover:-translate-y-0.5 transition-transform">
+            <span class="font-hand text-accent text-sm md:text-base w-20 md:w-28 shrink-0">${formattedDate}</span>
+            <span class="flex-1 font-medium group-hover:text-accent transition-colors truncate">${post.data.title}</span>
+            {(post.data.categories || []).slice(0, 1).map((cat) => (
+              <span class="text-[10px] px-2 py-0.5 rounded-sm bg-[var(--color-bg)] border border-dashed border-[var(--color-border)] text-[var(--color-text-secondary)] hidden md:inline">${cat}</span>
+            ))}
+          </a>
+        );
+      })}
+    </div>
+  </div>
+</BaseLayout>

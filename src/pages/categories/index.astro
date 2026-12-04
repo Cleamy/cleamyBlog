@@ -1,0 +1,58 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const blog = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
+const validBlog = blog.filter((p) => {
+  const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+  return !isNaN(d.getTime());
+});
+const categories = new Map();
+for (const post of validBlog) {
+  for (const cat of (post.data.categories || [])) {
+    categories.set(cat, (categories.get(cat) || 0) + 1);
+  }
+}
+const sortedCategories = [...categories.entries()].sort((a, b) => b[1] - a[1]);
+const maxCount = Math.max(...sortedCategories.map((c) => c[1]));
+const title = '分类';
+const description = '所有文章分类';
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="container-page py-12">
+    <div class="mb-12 text-center">
+      <div class="inline-block relative mb-4">
+        <div class="absolute -inset-3 bg-sticky-blue -rotate-1 rounded-lg opacity-80" style="z-index:-1;"></div>
+        <span class="font-hand text-accent text-lg">Categories</span>
+      </div>
+      <h1 class="text-4xl md:text-5xl font-bold mb-3">
+        <span class="hand-underline">所有分类</span>
+      </h1>
+      <p class="text-[var(--color-text-secondary)] font-hand text-xl">共 ${sortedCategories.length} 个分类</p>
+    </div>
+
+    <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      {sortedCategories.map(([cat, count], i) => {
+        const scale = 0.85 + (count / maxCount) * 0.15;
+        const rotations = ['-rotate-1', 'rotate-1', '-rotate-0', 'rotate-0', '-rotate-2', 'rotate-2'];
+        const colors = ['bg-sticky-yellow', 'bg-sticky-pink', 'bg-sticky-blue', 'bg-sticky-green'];
+        const stickyColor = colors[i % colors.length];
+        const rotation = rotations[i % rotations.length];
+        return (
+          <a
+            href={`/categories/${encodeURIComponent(cat)}`}
+            class:list={['block rounded-lg p-5 transition-all hover:-translate-y-1 hover:rotate-0 hover:scale-105', stickyColor, rotation]}
+            style="box-shadow: 3px 3px 8px rgba(0,0,0,0.08);"
+          >
+            <div class="font-bold text-lg mb-1 truncate">{cat}</div>
+            <div class="font-hand text-base opacity-70">{count} 篇</div>
+            <div class="mt-2 h-1 bg-black/10 rounded-full overflow-hidden">
+              <div class="h-full bg-black/30 rounded-full" style={`width: ${(count / maxCount) * 100}%`}></div>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,174 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Giscus from '../../components/Giscus.astro';
+import Toc from '../../components/Toc.astro';
+import BackToTop from '../../components/BackToTop.astro';
+import { getCollection } from 'astro:content';
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
+
+export async function getStaticPaths() {
+  const blog = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
+  const validBlog = blog.filter((p) => {
+    const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+    return !isNaN(d.getTime());
+  });
+  const sorted = validBlog.sort((a, b) => {
+    const ad = a.data.date instanceof Date ? a.data.date : new Date(a.data.date);
+    const bd = b.data.date instanceof Date ? b.data.date : new Date(b.data.date);
+    return bd.valueOf() - ad.valueOf();
+  });
+  return sorted.map((post, i) => ({
+    params: { slug: post.slug.replace(/\//g, '-') },
+    props: {
+      post,
+      prev: i < sorted.length - 1 ? sorted[i + 1] : null,
+      next: i > 0 ? sorted[i - 1] : null,
+    },
+  }));
+}
+
+const { post, prev, next } = Astro.props;
+const { Content, headings } = await post.render();
+
+const safeDate = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
+const formattedDate = format(safeDate, 'yyyy年M月d日', { locale: zhCN });
+const readingTime = Math.max(1, Math.round((post.body || '').length / 400));
+
+const slug = post.slug.replace(/\//g, '-');
+const prevSlug = prev ? prev.slug.replace(/\//g, '-') : null;
+const nextSlug = next ? next.slug.replace(/\//g, '-') : null;
+
+const tocHeadings = (headings || []).filter((h) => h.depth >= 2 && h.depth <= 3);
+const tagPalette = ['#e8dcc0', '#cbd9c3', '#c5d3e0', '#e2c9c9', '#d5cce4', '#ead6c2'];
+const wrapperClass = tocHeadings.length > 0
+  ? 'mx-auto w-full max-w-[1000px] px-5 grid lg:grid-cols-[clamp(180px,20%,240px)_minmax(0,1fr)] gap-8 lg:gap-10'
+  : 'mx-auto w-full max-w-[860px] px-5';
+---
+
+<BaseLayout title={post.data.title} description={post.data.description} inArticle>
+  <div id="progressBar" class="progress-bar" style="width:0%;"></div>
+
+  <div class={wrapperClass}>
+    <Toc headings={tocHeadings} variant="sticky" />
+
+    <article class="toc-note-card px-5 py-10 md:px-8 md:py-14 pt-12">
+      <span class="tape"></span>
+
+      <nav class="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] mb-6 flex-wrap">
+        <a href="/" data-zh="首页" data-en="Home" class="hover:text-accent transition-colors">首页</a>
+        <span class="opacity-40">/</span>
+        <a href="/posts" data-zh="BLOG" data-en="Posts" class="hover:text-accent transition-colors">BLOG</a>
+        {(post.data.categories || []).slice(0, 1).map((cat) => (
+          <>
+            <span class="opacity-40">/</span>
+            <a href={`/categories/${encodeURIComponent(cat)}`} class="hover:text-accent transition-colors">{cat}</a>
+          </>
+        ))}
+        <span class="opacity-40">/</span>
+        <span class="text-[var(--color-text)]">正文</span>
+      </nav>
+
+      <header class="mb-10">
+        <div class="mb-5">
+          <div class="article-date-chip">
+            <span>✎ {formattedDate}</span>
+            <span class="opacity-60" data-zh={`· 约 ${readingTime} 分钟阅读`} data-en={`· ~${readingTime} min read`}>· 约 {readingTime} 分钟阅读</span>
+          </div>
+        </div>
+
+        <h1 class="text-3xl md:text-4xl font-hand leading-tight mb-5 text-[var(--color-text)]">
+          <span class="hand-underline">{post.data.title}</span>
+        </h1>
+
+        {post.data.description && (
+          <p class="text-lg text-[var(--color-text-secondary)] leading-relaxed border-l-2 border-dashed border-[var(--color-accent)] pl-4">
+            {post.data.description}
+          </p>
+        )}
+
+        <div class="mt-5 flex items-center gap-2 flex-wrap">
+          {(post.data.categories || []).map((cat, i) => (
+            <a
+              href={`/categories/${encodeURIComponent(cat)}`}
+              class="tag-chip inline-flex items-center gap-1 px-3 py-1 text-sm"
+              style={`background: ${tagPalette[i % tagPalette.length]}55; border-color: ${tagPalette[i % tagPalette.length]}; color: var(--color-text)`}
+            >
+              📁 {cat}
+            </a>
+          ))}
+          {(post.data.tags || []).map((tag) => (
+            <a
+              href={`/tags/${encodeURIComponent(tag)}`}
+              class="text-sm text-[var(--color-text-secondary)] hover:text-accent transition-colors"
+            >
+              #{tag}
+            </a>
+          ))}
+        </div>
+      </header>
+
+      <div class="prose-blog">
+        <Content />
+      </div>
+
+      <div class="mt-16 pt-8 border-t-2 border-dashed border-[var(--color-border)]">
+        <button
+          id="copyLink"
+          class="text-sm text-[var(--color-text-secondary)] hover:text-accent transition-colors inline-flex items-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          <span id="copyLinkText">复制链接</span>
+        </button>
+      </div>
+
+      <nav class="mt-10 grid md:grid-cols-2 gap-4">
+        {prev ? (
+          <a href={`/posts/${prevSlug}`} class="zhiyu-card group p-5">
+            <div class="text-xs text-[var(--color-text-secondary)] mb-1">← 上一篇</div>
+            <div class="font-medium group-hover:text-accent transition-colors line-clamp-2">{prev.data.title}</div>
+          </a>
+        ) : <div></div>}
+        {next ? (
+          <a href={`/posts/${nextSlug}`} class="zhiyu-card group p-5 md:text-right">
+            <div class="text-xs text-[var(--color-text-secondary)] mb-1">下一篇 →</div>
+            <div class="font-medium group-hover:text-accent transition-colors line-clamp-2">{next.data.title}</div>
+          </a>
+        ) : <div></div>}
+      </nav>
+
+      <div class="mt-12">
+        <Giscus />
+      </div>
+    </article>
+  </div>
+
+  <div class="fab-group">
+    <Toc headings={tocHeadings} variant="drawer" />
+    <BackToTop />
+  </div>
+
+  <script>
+    const progressBar = document.getElementById('progressBar');
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+      if (progressBar) progressBar.style.width = pct + '%';
+    }, { passive: true });
+
+    const copyBtn = document.getElementById('copyLink');
+    const copyText = document.getElementById('copyLinkText');
+    copyBtn?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        if (copyText) {
+          copyText.textContent = '✓ 已复制';
+          setTimeout(() => { copyText.textContent = '复制链接'; }, 2000);
+        }
+      } catch {}
+    });
+  </script>
+</BaseLayout>

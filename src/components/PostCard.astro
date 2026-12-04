@@ -1,0 +1,50 @@
+---
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
+
+const { post, featured = false, tall = false } = Astro.props;
+const { data, slug: rawSlug } = post;
+
+const safeDate = data.date instanceof Date ? data.date : new Date(data.date);
+const formattedDate = !isNaN(safeDate.getTime()) ? format(safeDate, 'yyyy年M月d日', { locale: zhCN }) : '';
+const categories = data.categories || [];
+const slug = rawSlug.replace(/\//g, '-');
+---
+
+<a
+  href={`/posts/${slug}`}
+  class:list={['note-card group block w-full mb-5', featured ? 'md:col-span-2' : '', tall ? 'card-tall' : '']}
+>
+  <div class="p-5">    <div class="flex items-center gap-2 mb-2.5">
+      {formattedDate && (
+        <span class="font-hand text-base text-accent leading-none">✎ {formattedDate}</span>
+      )}
+      {categories[0] && (
+        <span class="text-xs text-[var(--color-text-secondary)]/70">· {categories[0]}</span>
+      )}
+    </div>
+
+    <h3
+      class:list={[
+        'font-bold leading-snug mb-2 group-hover:text-accent transition-colors',
+        featured ? 'text-xl md:text-2xl' : (tall ? 'text-lg md:text-xl' : 'text-base md:text-lg'),
+      ]}
+    >
+      {data.title}
+    </h3>
+
+    {data.description && (
+      <p class="text-sm text-[var(--color-text-secondary)] leading-relaxed {tall ? '' : 'line-clamp-1'}">
+        {data.description}
+      </p>
+    )}
+
+    {(data.tags || []).length > 0 && (
+      <div class="mt-3 flex flex-wrap gap-x-2.5 gap-y-1 {tall ? 'mt-4' : ''}">
+        {(data.tags || []).slice(0, 3).map((tag) => (
+          <span class="text-[11px] text-[var(--color-text-secondary)]/70 font-mono">#{tag}</span>
+        ))}
+      </div>
+    )}
+  </div>
+</a>

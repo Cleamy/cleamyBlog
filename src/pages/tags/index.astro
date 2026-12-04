@@ -1,0 +1,54 @@
+﻿---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const blog = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
+const validBlog = blog.filter((p) => {
+  const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+  return !isNaN(d.getTime());
+});
+const tags = new Map();
+for (const post of validBlog) {
+  for (const tag of (post.data.tags || [])) {
+    tags.set(tag, (tags.get(tag) || 0) + 1);
+  }
+}
+const sortedTags = [...tags.entries()].sort((a, b) => b[1] - a[1]);
+const maxCount = Math.max(...sortedTags.map((t) => t[1]));
+const title = '标签';
+const description = '所有文章标签';
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="container-page py-12">
+    <div class="mb-12 text-center">
+      <div class="inline-block relative mb-4">
+        <div class="absolute -inset-3 bg-sticky-pink rotate-2 rounded-lg opacity-80" style="z-index:-1;"></div>
+        <span class="font-hand text-accent text-lg">Tags</span>
+      </div>
+      <h1 class="text-4xl md:text-5xl font-bold mb-3">
+        <span class="hand-underline">所有标签</span>
+      </h1>
+      <p class="text-[var(--color-text-secondary)] font-hand text-xl">共 ${sortedTags.length} 个标签</p>
+    </div>
+
+    <div class="paper-card p-8">
+      <div class="flex flex-wrap gap-3 justify-center">
+        {sortedTags.map(([tag, count]) => {
+          const scale = 0.9 + (count / maxCount) * 0.3;
+          const fontSize = `${Math.round(scale * 16)}px`;
+          return (
+            <a
+              href={`/tags/${encodeURIComponent(tag)}`}
+              class="group inline-flex items-baseline gap-1 transition-all hover:-translate-y-0.5"
+              style={`font-size: ${fontSize};`}
+            >
+              <span class="font-mono text-accent group-hover:underline">#${tag}</span>
+              <span class="font-hand text-[var(--color-text-secondary)] text-sm opacity-70">${count}</span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  </div>
+</BaseLayout>
