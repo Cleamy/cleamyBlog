@@ -10,18 +10,17 @@ const navItems = [
   { href: `${base}/about`, label: '关于', hand: 'About', en: 'About', enHand: 'About' },
 ];
 
-
 const currentPath = Astro.url.pathname;
 
 function isActive(href, path) {
-  if (href === '/') return path === '/';
+  if (href === `${base}/`) return path === `${base}/`;
   return path.startsWith(href);
 }
 ---
 
 <header class="fixed top-0 left-0 right-0 z-50 bg-[var(--color-surface)]/90 backdrop-blur-md border-b border-dashed border-[var(--color-border)]">
   <nav class="container-page flex items-center justify-between h-16">
-    <a href="/" class="flex items-center gap-3 group">
+    <a href={`${base}/`} class="flex items-center gap-3 group">
       <div class="relative">
         <div class="w-10 h-10 rounded-lg bg-[var(--color-accent)] flex items-center justify-center text-white font-hand text-xl -rotate-2 group-hover:rotate-0 transition-transform">
           C
