@@ -1,12 +1,15 @@
 ---
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 const navItems = [
-  { href: '/', label: '首页', hand: 'Home', en: 'Home', enHand: 'Home' },
-  { href: '/posts', label: 'BLOG', hand: 'Posts', en: 'Posts', enHand: 'Posts' },
-  { href: '/categories', label: '分类', hand: 'Cats', en: 'Categories', enHand: 'Cats' },
-  { href: '/tags', label: '标签', hand: 'Tags', en: 'Tags', enHand: 'Tags' },
-  { href: '/archives', label: '归档', hand: 'Time', en: 'Archives', enHand: 'Time' },
-  { href: '/about', label: '关于', hand: 'About', en: 'About', enHand: 'About' },
+  { href: `${base}/`, label: '首页', hand: 'Home', en: 'Home', enHand: 'Home' },
+  { href: `${base}/posts`, label: 'BLOG', hand: 'Posts', en: 'Posts', enHand: 'Posts' },
+  { href: `${base}/categories`, label: '分类', hand: 'Cats', en: 'Categories', enHand: 'Cats' },
+  { href: `${base}/tags`, label: '标签', hand: 'Tags', en: 'Tags', enHand: 'Tags' },
+  { href: `${base}/archives`, label: '归档', hand: 'Time', en: 'Archives', enHand: 'Time' },
+  { href: `${base}/about`, label: '关于', hand: 'About', en: 'About', enHand: 'About' },
 ];
+
 
 const currentPath = Astro.url.pathname;
 
