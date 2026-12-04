@@ -34,6 +34,11 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
+      - name: Check node_modules
+        run: |
+          ls -la
+          test -f node_modules/.bin/astro && echo "ASTRO_OK" || echo "ASTRO_MISSING"
+
       - name: Build with Astro
         run: ./node_modules/.bin/astro build --site "${{ steps.pages.outputs.origin }}" --base "${{ steps.pages.outputs.base_path }}"
 
