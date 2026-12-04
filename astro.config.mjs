@@ -4,7 +4,8 @@ import sitemap from '@astrojs/sitemap';
 import tailwind from '@astrojs/tailwind';
 
 export default defineConfig({
-  site: 'https://blog.yeahxi.cn',
+  site: 'https://cleamy.github.io',
+  base: '/cleamyBlog',
   integrations: [
     mdx(),
     sitemap(),
