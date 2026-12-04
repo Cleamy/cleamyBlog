@@ -31,16 +31,18 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps
-
-      - name: Check node_modules
+      - name: Install and Build
         run: |
+          echo "=== 当前目录 ==="
+          pwd
+          echo "=== 根目录文件 ==="
           ls -la
-          test -f node_modules/.bin/astro && echo "ASTRO_OK" || echo "ASTRO_MISSING"
-
-      - name: Build with Astro
-        run: ./node_modules/.bin/astro build --site "${{ steps.pages.outputs.origin }}" --base "${{ steps.pages.outputs.base_path }}"
+          echo "=== 开始安装 ==="
+          npm install --legacy-peer-deps
+          echo "=== 检查 astro ==="
+          ls node_modules/.bin/ | grep astro
+          echo "=== 开始构建 ==="
+          npx --no-install astro build --site "${{ steps.pages.outputs.origin }}" --base "${{ steps.pages.outputs.base_path }}"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
