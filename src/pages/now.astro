@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const title = '近况';
+const description = 'Cleamy 最近在做什么、在学什么、在玩什么。';
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="container-page py-12">
+    <div class="note-page">
+      <h1 class="font-hand text-3xl md:text-4xl text-accent mb-2">近况</h1>
+      <p class="text-sm text-[var(--color-text-secondary)] mb-10">
+        一个流动的便签页：最近在做、在学、在玩什么。
+      </p>
+
+      <section class="mb-10">
+        <h2 class="font-bold text-lg text-[var(--color-text)] mb-4 flex items-center gap-2">
+          <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>最近在做
+        </h2>
+        <ul class="space-y-3">
+          <li class="flex gap-3 text-[var(--color-text-secondary)]">
+            <span class="font-hand text-accent">✎</span>
+            <!-- TODO: 用户补充 -->
+            <span>这里写正在进行的项目或任务。</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="mb-10">
+        <h2 class="font-bold text-lg text-[var(--color-text)] mb-4 flex items-center gap-2">
+          <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>最近在学
+        </h2>
+        <ul class="space-y-3">
+          <li class="flex gap-3 text-[var(--color-text-secondary)]">
+            <span class="font-hand text-accent">✎</span>
+            <!-- TODO: 用户补充 -->
+            <span>这里写正在学习的主题或课程。</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="mb-10">
+        <h2 class="font-bold text-lg text-[var(--color-text)] mb-4 flex items-center gap-2">
+          <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>最近在玩
+        </h2>
+        <ul class="space-y-3">
+          <li class="flex gap-3 text-[var(--color-text-secondary)]">
+            <span class="font-hand text-accent">✎</span>
+            <!-- TODO: 用户补充 -->
+            <span>这里写业余在玩的东西。</span>
+          </li>
+        </ul>
+      </section>
+
+      <p class="text-xs text-[var(--color-text-secondary)] border-t border-dashed border-[var(--color-border)] pt-4">
+        最后更新：2026-12
+      </p>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .note-page {
+    max-width: var(--content-width);
+    margin-inline: auto;
+  }
+</style>
