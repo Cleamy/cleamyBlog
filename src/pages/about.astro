@@ -1,5 +1,6 @@
 ﻿---
 import BaseLayout from '../layouts/BaseLayout.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <BaseLayout title="关于" description="关于我和这个博客">
@@ -51,7 +52,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </li>
         <li class="flex items-center gap-3">
           <span class="font-hand text-accent w-16">RSS</span>
-          <a href="/rss.xml" class="text-[var(--color-text-secondary)] hover:text-accent">订阅更新</a>
+          <a href={`${base}/rss.xml`} class="text-[var(--color-text-secondary)] hover:text-accent">订阅更新</a>
         </li>
       </ul>
 

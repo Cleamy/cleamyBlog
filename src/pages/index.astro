@@ -36,6 +36,7 @@ const topTags = [...allTags.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14);
 
 const title = '首页';
 const description = 'Cleamy 的技术便签本，记录代码学习、阅读思考与生活点滴。';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <BaseLayout title={title} description={description}>
@@ -53,9 +54,24 @@ const description = 'Cleamy 的技术便签本，记录代码学习、阅读思�
         已记录 <span class="font-hand text-xl text-accent leading-none">{sortedPosts.length}</span> 篇 · {allCategories.size} 个分类 · {allTags.size} 个标签
       </p>
 
+      <dl class="mt-4 flex flex-wrap gap-x-8 gap-y-3 mb-8">
+        <div>
+          <dt class="text-xs text-[var(--color-text-secondary)] mb-0.5">篇文章</dt>
+          <dd class="font-hand text-2xl text-accent leading-none">{sortedPosts.length}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--color-text-secondary)] mb-0.5">个分类</dt>
+          <dd class="font-hand text-2xl text-accent leading-none">{allCategories.size}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-[var(--color-text-secondary)] mb-0.5">个标签</dt>
+          <dd class="font-hand text-2xl text-accent leading-none">{allTags.size}</dd>
+        </div>
+      </dl>
+
       <div class="flex items-center gap-3 flex-wrap">
         <a
-          href="/posts"
+          href={`${base}/posts`}
           class="group inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--color-accent)] text-white font-medium hover:bg-[var(--color-accent-dark)] transition-colors"
         >
           <span>浏览全部笔记</span>
@@ -64,7 +80,7 @@ const description = 'Cleamy 的技术便签本，记录代码学习、阅读思�
           </svg>
         </a>
         <a
-          href="/about"
+          href={`${base}/about`}
           class="px-5 py-2.5 rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:text-accent hover:border-accent transition-colors"
         >
           关于我
@@ -80,7 +96,7 @@ const description = 'Cleamy 的技术便签本，记录代码学习、阅读思�
   <section class="container-page pb-16">
     <div class="flex items-baseline justify-between mb-7">
       <h2 class="font-hand text-2xl md:text-3xl text-accent">最新笔记</h2>
-      <a href="/posts" class="text-sm text-[var(--color-text-secondary)] hover:text-accent transition-colors">查看全部 →</a>
+      <a href={`${base}/posts`} class="text-sm text-[var(--color-text-secondary)] hover:text-accent transition-colors">查看全部 →</a>
     </div>
 
     <div id="masonry" class="flex gap-5 items-start">
@@ -137,7 +153,7 @@ const description = 'Cleamy 的技术便签本，记录代码学习、阅读思�
         <div class="flex flex-wrap gap-2">
           {topCategories.map(([cat, count]) => (
             <a
-              href={`/categories/${encodeURIComponent(cat)}`}
+              href={`${base}/categories/${encodeURIComponent(cat)}`}
               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--color-border)] text-sm hover:border-accent hover:text-accent transition-colors"
             >
               <span>{cat}</span>
@@ -152,7 +168,7 @@ const description = 'Cleamy 的技术便签本，记录代码学习、阅读思�
         <div class="flex flex-wrap gap-x-3 gap-y-2">
           {topTags.map(([tag, count]) => (
             <a
-              href={`/tags/${encodeURIComponent(tag)}`}
+              href={`${base}/tags/${encodeURIComponent(tag)}`}
               class="inline-flex items-baseline gap-1 text-sm text-[var(--color-text-secondary)] hover:text-accent transition-colors"
             >
               <span class="font-mono">#{tag}</span>
