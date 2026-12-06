@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { tools } from '../../data/tools';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+export async function getStaticPaths() {
+  return tools.map((t) => ({ params: { slug: t.slug }, props: { tool: t } }));
+}
+
+const { tool } = Astro.props;
+const related = tools.filter((t) => t.category === tool.category && t.slug !== tool.slug).slice(0, 4);
+const prevTool = tools[tools.findIndex((t) => t.slug === tool.slug) - 1];
+const nextTool = tools[tools.findIndex((t) => t.slug === tool.slug) + 1];
+---
+
+<BaseLayout
+  title={`${tool.name} - 工具箱 | Cleamy's Notes`}
+  description={tool.description}
+  canonical={`${base}/tools/${tool.slug}/`}
+  jsonLd={{
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: tool.name,
+    description: tool.description,
+    url: `${base}/tools/${tool.slug}/`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any',
+  }}
+>
+  <section class="container-page py-10">
+    <nav class="text-sm text-[var(--color-text-secondary)] mb-4">
+      <a href={`${base}/tools/`} class="hover:text-accent">工具箱</a>
+      <span class="mx-2 opacity-40">/</span>
+      <span>{tool.category}</span>
+    </nav>
+
+    <h1 class="text-2xl md:text-3xl font-bold mb-2">{tool.name}</h1>
+    <p class="text-sm text-[var(--color-text-secondary)] mb-2 max-w-2xl">{tool.description}</p>
+    <div class="flex flex-wrap gap-2 mb-8">
+      {tool.keywords.map((k) => (
+        <span class="text-xs px-2.5 py-1 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)]">#{k}</span>
+      ))}
+    </div>
+
+    <div class="tool-shell paper-card p-5 md:p-6" data-tool-root data-tool-slug={tool.slug}></div>
+
+    <div class="mt-10 flex items-center justify-between text-sm">
+      {prevTool ? (
+        <a href={`${base}/tools/${prevTool.slug}/`} class="hover:text-accent">← {prevTool.name}</a>
+      ) : <span></span>}
+      {nextTool ? (
+        <a href={`${base}/tools/${nextTool.slug}/`} class="hover:text-accent">下一篇：{nextTool.name} →</a>
+      ) : <span></span>}
+    </div>
+
+    {related.length > 0 && (
+      <section class="mt-12">
+        <h2 class="font-hand text-xl text-accent mb-4">相关工具</h2>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {related.map((r) => (
+            <a href={`${base}/tools/${r.slug}/`} class="paper-card p-4 block">
+              <div class="text-sm font-medium">{r.name}</div>
+              <p class="text-xs text-[var(--color-text-secondary)] mt-1 line-clamp-2">{r.description}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+  </section>
+
+  <script>
+    // 统一挂载约定：工具脚本设置 window.__toolInit[slug]，页面在此调用
+    window.__toolInit = {};
+    window.__toolKit = {
+      copy(text) {
+        navigator.clipboard?.writeText(text);
+      },
+    };
+  </script>
+  <script src={`${base}/js/tools/${tool.script}`} defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const slug = document.querySelector('[data-tool-root]').dataset.toolSlug;
+      const init = window.__toolInit[slug];
+      const root = document.querySelector('[data-tool-root]');
+      if (init && root) init(root, window.__toolKit);
+    });
+  </script>
+</BaseLayout>

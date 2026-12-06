@@ -1,0 +1,140 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { tools } from '../../data/tools';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const categories = [...new Set(tools.map((t) => t.category))];
+const byCategory = (cat) => tools.filter((t) => t.category === cat);
+const searchable = (t) => [t.name, t.description, ...(t.keywords || []), t.pinyin || '']
+  .join(' ')
+  .toLowerCase();
+---
+
+<BaseLayout
+  title="工具箱"
+  description="Cleamy 的便签工具箱：时间、文本、开发编码、生活计算类纯浏览器小工具，全部本地运行。"
+  canonical={`${base}/tools/`}
+>
+  <section class="container-page pt-14 md:pt-20 pb-6">
+    <p class="font-hand text-xl text-accent mb-1">✎ Toolbox</p>
+    <h1 class="text-3xl md:text-5xl font-bold">工具箱</h1>
+    <p class="text-lg text-[var(--color-text-secondary)] mt-2">
+      全部在浏览器本地运行的小工具，不上传任何数据。共 {tools.length} 个，按分类整理。
+    </p>
+
+    <div class="mt-6 max-w-md">
+      <input
+        id="toolSearch"
+        type="search"
+        placeholder="搜索工具（支持拼音首字母，如 sjc）"
+        class="w-full px-4 py-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-sm focus:border-[var(--color-accent)] outline-none"
+      />
+    </div>
+    <div id="recentTools" class="container-page pb-4 hidden">
+      <h2 class="font-hand text-xl text-accent mb-3">最近使用</h2>
+      <div class="flex flex-wrap gap-2"></div>
+    </div>
+  </section>
+
+  <div class="container-page pb-20" id="toolCategories">
+    {categories.map((cat) => (
+      <section class="mb-10" data-category={cat}>
+        <div class="flex items-baseline justify-between mb-4">
+          <h2 class="font-hand text-2xl text-accent">{cat}</h2>
+          <span class="text-xs text-[var(--color-text-secondary)]">{byCategory(cat).length} 个工具</span>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {byCategory(cat).map((t) => (
+            <a
+              href={`${base}/tools/${t.slug}/`}
+              class="paper-card p-5 block tool-card"
+              data-slug={t.slug}
+              data-search={searchable(t)}
+            >
+              <div class="font-bold mb-1.5 group-hover:text-accent">{t.name}</div>
+              <p class="text-sm text-[var(--color-text-secondary)] line-clamp-2">{t.description}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
+    <p id="noResult" class="hidden text-center text-[var(--color-text-secondary)] py-16">
+      没有找到匹配的工具，换个关键词试试？
+    </p>
+  </div>
+
+  <details class="container-page pb-16">
+    <summary class="cursor-pointer text-sm text-[var(--color-text-secondary)] hover:text-accent">
+      全部工具索引（{tools.length}，供搜索引擎发现）
+    </summary>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {tools.map((t) => (
+        <a
+          href={`${base}/tools/${t.slug}/`}
+          class="text-xs px-3 py-1.5 rounded-full border border-[var(--color-border)] hover:border-accent hover:text-accent transition-colors"
+        >
+          {t.name}
+        </a>
+      ))}
+    </div>
+  </details>
+
+  <script is:inline>
+    const input = document.getElementById('toolSearch');
+    const cards = [...document.querySelectorAll('.tool-card')];
+    const sections = [...document.querySelectorAll('[data-category]')];
+    const noResult = document.getElementById('noResult');
+
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let visible = 0;
+      sections.forEach((s) => {
+        let inCat = 0;
+        s.querySelectorAll('.tool-card').forEach((card) => {
+          const hit = !q || card.dataset.search.includes(q);
+          card.style.display = hit ? '' : 'none';
+          if (hit) { inCat++; visible++; }
+        });
+        s.style.display = inCat ? '' : 'none';
+      });
+      noResult.classList.toggle('hidden', visible > 0);
+    });
+
+    // 最近使用：记录点击过的工具 slug，存 localStorage，首页显示快捷入口
+    const BASE = '${base}';
+    const TOOLS = { tools.map((t) => `${t.slug}:${t.name}`).join('\n') };
+
+    function renderRecent(list) {
+      const box = document.getElementById('recentTools');
+      if (!box) return;
+      const wrap = box.querySelector('div.flex');
+      if (!list || !list.length) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      wrap.innerHTML = '';
+      list.forEach((slug) => {
+        const name = (TOOLS.match(new RegExp('^' + slug + ':(.+)$', 'm')) || [])[1];
+        if (!name) return;
+        const a = document.createElement('a');
+        a.href = `${BASE}/tools/${slug}/`;
+        a.className = 'tool-btn';
+        a.textContent = name;
+        wrap.appendChild(a);
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const card = e.target.closest('.tool-card');
+      if (!card) return;
+      const slug = card.dataset.slug;
+      if (!slug) return;
+      try {
+        let recent = JSON.parse(localStorage.getItem('recentTools') || '[]');
+        recent = [slug, ...recent.filter((s) => s !== slug)].slice(0, 3);
+        localStorage.setItem('recentTools', JSON.stringify(recent));
+        renderRecent(recent);
+      } catch (err) {}
+    });
+
+    try { renderRecent(JSON.parse(localStorage.getItem('recentTools') || '[]')); } catch (err) {}
+  </script>
+</BaseLayout>
