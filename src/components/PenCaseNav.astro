@@ -87,6 +87,9 @@ const isActive = (href) => {
     function apply() {
       pen.classList.toggle('is-collapsed', collapsed);
       if (!collapsed && !pen.dataset.edge) pen.classList.add('edge-top');
+      // 嵌入侧边时给正文让位，避免遮挡文字
+      document.body.classList.toggle('pen-side-left', pen.dataset.edge === 'left');
+      document.body.classList.toggle('pen-side-right', pen.dataset.edge === 'right');
     }
 
     function setEdge(edge) {
@@ -100,6 +103,13 @@ const isActive = (href) => {
     // 初始位置
     const saved = localStorage.getItem('penEdge');
     setEdge(saved || 'top');
+
+    // 向下滚动时顶栏更透明 + 更强模糊（原导航的悬浮感）
+    const onScroll = () => {
+      pen.classList.toggle('scrolled', window.scrollY > 8);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
 
     // 展开 / 收起
     toggle.addEventListener('click', () => {
@@ -185,21 +195,22 @@ const isActive = (href) => {
 <style>
   .pen-case {
     position: fixed;
-    top: 0;
+    top: 30px;
     left: 0;
     right: 0;
     z-index: 40;
   }
 
-  /* ——— 展开态：按吸附边决定横排 / 竖排 ——— */
+  /* ——— 展开态：嵌入型贴边（无悬浮阴影） ——— */
   .pen-bar {
     display: flex;
     align-items: center;
     gap: 1rem;
     padding: 0.5rem 1rem;
-    background: var(--color-surface);
+    background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px dashed var(--color-border);
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
     transition: top 260ms cubic-bezier(0.22, 1, 0.36, 1),
                 bottom 260ms cubic-bezier(0.22, 1, 0.36, 1),
                 left 260ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -212,41 +223,56 @@ const isActive = (href) => {
     flex-direction: row;
   }
 
-  /* 底部：横排 */
-  .pen-case.edge-bottom .pen-bar {
-    flex-direction: row;
+  /* 底部：横排（case 直接定位到底部） */
+  .pen-case.edge-bottom {
     top: auto;
     bottom: 0;
+    left: 0;
+    right: 0;
+  }
+
+  .pen-case.edge-bottom .pen-bar {
+    flex-direction: row;
     border-bottom: none;
     border-top: 1px dashed var(--color-border);
   }
 
-  /* 左侧：竖排（上下堆叠） */
-  .pen-case.edge-left .pen-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    top: 0;
+  /* 左侧：竖排（嵌入侧边） */
+  .pen-case.edge-left {
+    top: 30px;
     bottom: 0;
     left: 0;
     right: auto;
-    width: 64px;
-    padding: 0.75rem 0.5rem;
+    width: 60px;
+  }
+
+  .pen-case.edge-left .pen-bar {
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    width: 60px;
+    padding: 0.75rem 0.4rem;
     border-bottom: none;
     border-right: 1px dashed var(--color-border);
     border-radius: 0;
     overflow-y: auto;
   }
 
-  /* 右侧：竖排 */
-  .pen-case.edge-right .pen-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    top: 0;
+  /* 右侧：竖排（嵌入侧边） */
+  .pen-case.edge-right {
+    top: 30px;
     bottom: 0;
     left: auto;
     right: 0;
-    width: 64px;
-    padding: 0.75rem 0.5rem;
+    width: 60px;
+  }
+
+  .pen-case.edge-right .pen-bar {
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    width: 60px;
+    padding: 0.75rem 0.4rem;
     border-bottom: none;
     border-left: 1px dashed var(--color-border);
     border-radius: 0;
@@ -399,11 +425,12 @@ const isActive = (href) => {
     height: 52px;
     border-radius: 14px;
     border: 1px dashed var(--color-border);
-    background: var(--color-surface);
+    background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     color: var(--color-accent);
     font-size: 20px;
     cursor: pointer;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
     align-items: center;
     justify-content: center;
   }
@@ -429,6 +456,27 @@ const isActive = (href) => {
 
   .pen-case.dragging {
     transition: none;
+  }
+
+  .pen-case.scrolled .pen-bar {
+    background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  }
+
+  /* 嵌入侧边时正文让位 */
+  :global(body.pen-side-left) :global(main) {
+    padding-left: 60px;
+  }
+
+  :global(body.pen-side-right) :global(main) {
+    padding-right: 60px;
+  }
+
+  @media (max-width: 767px) {
+    :global(body.pen-side-left) :global(main),
+    :global(body.pen-side-right) :global(main) {
+      padding-left: 0;
+      padding-right: 0;
+    }
   }
 
   @media (max-width: 767px) {

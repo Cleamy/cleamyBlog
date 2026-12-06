@@ -1,0 +1,143 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const items = [
+  { href: `${base}/`, label: '首页' },
+  { href: `${base}/posts`, label: 'BLOG' },
+  { href: `${base}/tools/`, label: '工具箱' },
+  { href: `${base}/timeline/`, label: '时光轴' },
+  { href: `${base}/gallery/`, label: '相册' },
+  { href: `${base}/archives`, label: '归档' },
+  { href: `${base}/friends/`, label: '友链' },
+  { href: `${base}/about`, label: '关于' },
+];
+
+const currentPath = Astro.url.pathname;
+const isActive = (href) => {
+  if (href === `${base}/`) return currentPath === `${base}/` || currentPath === `${base}`;
+  return currentPath.startsWith(href);
+};
+---
+
+<div id="macTopBar" class="mac-top-bar">
+  <div class="mac-left">
+    <span class="mac-apple" aria-hidden="true"></span>
+    {items.map((item) => (
+      <a
+        href={item.href}
+        class={isActive(item.href) ? 'mac-item active' : 'mac-item'}
+        data-zh={item.label}
+        data-en={item.label}
+      >
+        {item.label}
+      </a>
+    ))}
+  </div>
+  <div class="mac-right">
+    <span class="mac-clock" id="macClock"></span>
+  </div>
+</div>
+
+<style>
+  .mac-top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 30px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.7rem;
+    background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border-bottom: 1px solid var(--color-border);
+    font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    user-select: none;
+  }
+
+  .mac-left,
+  .mac-right {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .mac-left {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mac-left::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mac-apple {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    flex-shrink: 0;
+  }
+
+  .mac-item {
+    white-space: nowrap;
+    text-decoration: none;
+    color: inherit;
+    padding: 0 0.35rem;
+    border-radius: 5px;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .mac-item:hover {
+    background: var(--color-border);
+    color: var(--color-text);
+  }
+
+  .mac-item.active {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .mac-clock {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-size: 11.5px;
+  }
+
+  @media (max-width: 767px) {
+    .mac-item {
+      padding: 0 0.25rem;
+      font-size: 11px;
+    }
+  }
+
+  @media print {
+    .mac-top-bar {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  (function () {
+    const clock = document.getElementById('macClock');
+    const fmt = new Intl.DateTimeFormat('zh-CN', {
+      weekday: 'short',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    const render = () => { clock.textContent = fmt.format(new Date()); };
+    render();
+    setInterval(render, 1000);
+  })();
+</script>
