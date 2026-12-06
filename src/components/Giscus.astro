@@ -1,4 +1,8 @@
 ---
+import { giscus } from '../data/config';
+
+const { repo = giscus.repo, repoId = giscus.repoId, category = giscus.category, categoryId = giscus.categoryId } = Astro.props;
+const configured = Boolean(repoId && categoryId && !repoId.includes('placeholder') && !categoryId.includes('placeholder'));
 ---
 
 <div class="paper-card p-6 mt-10 reveal">
@@ -8,72 +12,72 @@
   </h3>
 
   <div id="giscus-container">
-    <div id="giscus-loading" class="py-10 text-center text-[var(--color-text-secondary)]">
-      <div class="inline-block w-8 h-8 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p class="text-sm">加载评论中...</p>
-    </div>
+    {!configured ? (
+      <div class="py-8 text-center">
+        <p class="text-sm text-[var(--color-text-secondary)] mb-3">评论系统暂未配置</p>
+        <p class="text-xs text-[var(--color-text-secondary)]">
+          请前往 <a href="https://giscus.app" target="_blank" class="text-[var(--color-accent)] underline">giscus.app</a> 获取 repo-id 和 category-id，
+          填到 src/data/config.ts 即可启用。
+        </p>
+      </div>
+    ) : (
+      <div id="giscus-loading" class="py-10 text-center text-[var(--color-text-secondary)]">
+        <div class="inline-block w-8 h-8 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin mb-3"></div>
+        <p class="text-sm">滚动到评论区时加载...</p>
+      </div>
+    )}
     <div id="giscus-error" class="hidden py-8 text-center">
-      <p class="text-sm text-[var(--color-text-secondary)] mb-3">评论系统暂未配置完整</p>
-      <p class="text-xs text-[var(--color-text-secondary)]">
-        请前往 <a href="https://giscus.app" target="_blank" class="text-[var(--color-accent)] underline">giscus.app</a> 获取正确的 repo-id 和 category-id
-      </p>
+      <p class="text-sm text-[var(--color-text-secondary)] mb-3">评论加载失败，请检查网络或稍后再试</p>
     </div>
   </div>
 </div>
 
-<script is:inline>
-  (function() {
-    var repo = 'cleamy/cleamy.github.io';
-    var repoId = 'R_kgDOplaceholder';
-    var category = 'Announcements';
-    var categoryId = 'DIC_kwDOplaceholder';
+{configured && (
+  <script is:inline>
+    (function () {
+      var container = document.getElementById('giscus-container');
+      var loading = document.getElementById('giscus-loading');
+      var error = document.getElementById('giscus-error');
 
-    var container = document.getElementById('giscus-container');
-    var loading = document.getElementById('giscus-loading');
-    var error = document.getElementById('giscus-error');
+      var script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.setAttribute('data-repo', '${repo}');
+      script.setAttribute('data-repo-id', '${repoId}');
+      script.setAttribute('data-category', '${category}');
+      script.setAttribute('data-category-id', '${categoryId}');
+      script.setAttribute('data-mapping', 'pathname');
+      script.setAttribute('data-strict', '0');
+      script.setAttribute('data-reactions-enabled', '1');
+      script.setAttribute('data-emit-metadata', '0');
+      script.setAttribute('data-input-position', 'bottom');
+      script.setAttribute('data-theme', 'preferred_color_scheme');
+      script.setAttribute('data-lang', 'zh-CN');
 
-    if (!repoId || !categoryId || repoId.indexOf('placeholder') !== -1) {
-      loading.classList.add('hidden');
-      error.classList.remove('hidden');
-      return;
-    }
+      var loaded = false;
+      script.onload = function () {
+        loaded = true;
+        loading && loading.classList.add('hidden');
+      };
+      script.onerror = function () {
+        loading && loading.classList.add('hidden');
+        error && error.classList.remove('hidden');
+      };
+      var timeout = setTimeout(function () {
+        if (!loaded) { loading && loading.classList.add('hidden'); error && error.classList.remove('hidden'); }
+      }, 8000);
 
-    var existing = document.querySelector('.giscus-frame');
-    if (existing) { existing.remove(); }
-
-    var script = document.createElement('script');
-    script.src = 'https://giscus.app/client.js';
-    script.async = true;
-    script.crossOrigin = 'anonymous';
-    script.setAttribute('data-repo', repo);
-    script.setAttribute('data-repo-id', repoId);
-    script.setAttribute('data-category', category);
-    script.setAttribute('data-category-id', categoryId);
-    script.setAttribute('data-mapping', 'pathname');
-    script.setAttribute('data-strict', '0');
-    script.setAttribute('data-reactions-enabled', '1');
-    script.setAttribute('data-emit-metadata', '0');
-    script.setAttribute('data-input-position', 'bottom');
-    script.setAttribute('data-theme', 'preferred_color_scheme');
-    script.setAttribute('data-lang', 'zh-CN');
-
-    var loaded = false;
-    script.onload = function() {
-      loaded = true;
-      loading.classList.add('hidden');
-    };
-    script.onerror = function() {
-      loading.classList.add('hidden');
-      error.classList.remove('hidden');
-    };
-
-    var timeout = setTimeout(function() {
-      if (!loaded) {
-        loading.classList.add('hidden');
-        error.classList.remove('hidden');
-      }
-    }, 8000);
-
-    document.head.appendChild(script);
-  })();
-</script>
+      // 懒加载：评论滚到视口才挂载评论脚本
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            observer.disconnect();
+            document.head.appendChild(script);
+          }
+        });
+      }, { rootMargin: '200px' });
+      observer.observe(container);
+    })();
+  </script>
+)}

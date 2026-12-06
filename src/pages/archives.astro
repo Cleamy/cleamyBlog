@@ -29,10 +29,90 @@ for (const post of sorted) {
 }
 const years = [...grouped.keys()].sort((a, b) => b - a);
 const totalPosts = sorted.length;
+
+// 发文热力图（构建时计算）：最近一年 53 周 × 7 天
+const dayCount = new Map();
+for (const p of sorted) {
+  const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+  if (isNaN(d.getTime())) continue;
+  const key = d.toISOString().slice(0, 10);
+  dayCount.set(key, (dayCount.get(key) || 0) + 1);
+}
+const today = new Date();
+const startOffset = (today.getDay() + 6) % 7; // 周一为列头
+const gridStart = new Date(today);
+gridStart.setDate(gridStart.getDate() - 364 - startOffset);
+const weeks = [];
+for (let w = 0; w < 53; w++) {
+  const cells = [];
+  for (let d = 0; d < 7; d++) {
+    const cellDate = new Date(gridStart);
+    cellDate.setDate(gridStart.getDate() + w * 7 + d);
+    const key = cellDate.toISOString().slice(0, 10);
+    cells.push({ date: key, count: dayCount.get(key) || 0, future: cellDate > today });
+  }
+  weeks.push(cells);
+}
+const maxCount = Math.max(1, ...[...dayCount.values()]);
+const levelOf = (c) => (c === 0 ? 0 : c <= maxCount / 4 ? 1 : c <= maxCount / 2 ? 2 : c <= maxCount * 0.75 ? 3 : 4);
+// 最长连续发文天数
+let bestStreak = 0;
+{
+  const dates = [...dayCount.keys()].sort();
+  let run = 0, last = null;
+  for (const ds of dates) {
+    if (last) {
+      const gap = Math.round((new Date(ds) - new Date(last)) / 86400000);
+      run = gap === 1 ? run + 1 : 1;
+    } else run = 1;
+    last = ds;
+    bestStreak = Math.max(bestStreak, run);
+  }
+}
+// 最高产月份
+const byMonth = new Map();
+for (const p of sorted) {
+  const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  byMonth.set(key, (byMonth.get(key) || 0) + 1);
+}
+const bestMonth = [...byMonth.entries()].sort((a, b) => b[1] - a[1])[0];
+const spanYears = years.length ? `${years[0]} – ${years[years.length - 1]}` : '—';
 ---
 
 <BaseLayout title="归档" description="所有文章时间轴">
   <div class="container-page py-12">
+    <div class="heatmap-wrapper mb-12">
+      <div class="heatmap-stats flex flex-wrap gap-x-8 gap-y-2 mb-4 text-sm">
+        <div><span class="font-hand text-xl text-accent leading-none">{totalPosts}</span> <span class="text-[var(--color-text-secondary)]">篇</span></div>
+        <div><span class="font-hand text-xl text-accent leading-none">{bestStreak}</span> <span class="text-[var(--color-text-secondary)]">天最长连续</span></div>
+        <div><span class="font-hand text-xl text-accent leading-none">{bestMonth ? bestMonth[1] : 0}</span> <span class="text-[var(--color-text-secondary)]">篇最高产（{bestMonth ? bestMonth[0] : '—'}）</span></div>
+        <div><span class="text-[var(--color-text-secondary)]">跨度 {spanYears}</span></div>
+      </div>
+      <div class="heatmap-scroll overflow-x-auto">
+        <div class="heatmap-grid">
+          {weeks.map((week) => (
+            <div class="heatmap-col">
+              {week.map((cell) => (
+                <div
+                  class="heatmap-cell"
+                  style={`background:${cell.future ? 'transparent' : `color-mix(in srgb, var(--color-accent) ${cell.count ? 20 + levelOf(cell.count) * 20 : 0}%, transparent)`}`}
+                  title={`${cell.date}：${cell.count} 篇`}
+                ></div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div class="flex items-center gap-2 mt-2 text-xs text-[var(--color-text-secondary)]">
+        <span>少</span>
+        {[0, 1, 2, 3, 4].map((l) => (
+          <span class="heatmap-legend" style={`background:color-mix(in srgb, var(--color-accent) ${l === 0 ? 0 : 20 + l * 20}%, transparent)`}></span>
+        ))}
+        <span>多</span>
+      </div>
+    </div>
+
     <div class="mb-12 text-center">
       <div class="inline-block relative mb-4">
         <div class="absolute -inset-3 bg-sticky-green rotate-1 rounded-lg opacity-80" style="z-index:-1;"></div>
@@ -93,3 +173,47 @@ const totalPosts = sorted.length;
     </div>
   </div>
 </BaseLayout>
+
+<style>
+  .heatmap-wrapper {
+    max-width: 800px;
+    margin-inline: auto;
+  }
+
+  .heatmap-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .heatmap-grid {
+    display: flex;
+    gap: 3px;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .heatmap-col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .heatmap-cell {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .heatmap-legend {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .heatmap-cell {
+      transition: none;
+    }
+  }
+</style>

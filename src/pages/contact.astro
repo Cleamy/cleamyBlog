@@ -1,0 +1,73 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../data/config';
+
+const title = '联系我';
+const description = 'Cleamy 的联系方式：邮箱、GitHub 等，聚合在一页。';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<BaseLayout title={title} description={description} canonical={`${base}/contact/`}>
+  <section class="container-page py-12">
+    <div class="max-w-2xl mx-auto">
+      <h1 class="text-3xl md:text-4xl font-hand text-accent mb-4">联系我</h1>
+      <p class="text-[var(--color-text-secondary)] leading-relaxed mb-8">
+        这里是 Cleamy 的联系方式汇总。合作、交流纠错、或者只是想说一句「写得不错」，
+        都可以通过下面的渠道找到我。工作日发送的一般一两天内回复。
+      </p>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        {[
+          { label: '邮箱', icon: '✉', value: site.email, copyable: true },
+          { label: 'GitHub', icon: '', value: site.github, copyable: false },
+        ].map((c) => (
+          <div class="paper-card p-5">
+            <div class="text-xs text-[var(--color-text-secondary)] mb-1">{c.label}</div>
+            {c.copyable ? (
+              <span class="text-sm">{c.value}</span>
+            ) : (
+              <a
+                href={c.value}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-sm text-accent hover:underline inline-flex items-center gap-1"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                {c.value}
+              </a>
+            )}
+            {c.copyable && (
+              <button class="copy-email-msg tool-btn w-full mt-3" data-text={c.value!}>
+                点击复制邮箱
+              </button>
+            )}
+          </div>
+        ))}
+
+        {[
+          { label: 'Gitee', icon: '', value: site.gitee || 'TODO: 用户补充' },
+          { label: 'RSS 订阅', icon: '', value: `${base}/rss.xml` },
+        ].map((c) => (
+          <div class="paper-card p-5">
+            <div class="text-xs text-[var(--color-text-secondary)] mb-1">{c.label}</div>
+            {c.value === `${base}/rss.xml` ? (
+              <a href={`${base}/rss.xml`} class="text-sm text-accent hover:underline">{c.value}</a>
+            ) : (
+              <span class="text-sm text-[var(--color-text-secondary)]">{c.value}</span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <script>
+        document.querySelectorAll('.copy-email-msg').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await navigator.clipboard?.writeText(btn.dataset.text || '');
+            btn.textContent = '已复制 ✓';
+            setTimeout(() => (btn.textContent = '点击复制邮箱'), 1500);
+          });
+        });
+      </script>
+    </div>
+  </section>
+</BaseLayout>

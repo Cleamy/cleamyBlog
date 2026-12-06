@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { bookmarks } from '../data/bookmarks';
+
+const title = '书签';
+const description = 'Cleamy 的常用书签导航：开发、设计、文档、学习资源，一处收录。';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const categories = [...new Set(bookmarks.map((b) => b.category))];
+const searchable = (b) => [b.name, b.desc, b.category].join(' ').toLowerCase();
+---
+
+<BaseLayout title={title} description={description} canonical={`${base}/links/`}>
+  <section class="container-page pt-14 md:pt-20 pb-8">
+    <p class="font-hand text-xl text-accent mb-1">✎ Bookmarks</p>
+    <h1 class="text-3xl md:text-5xl font-bold">书签</h1>
+    <p class="text-[var(--color-text-secondary)] mt-2">我常用的站点，都在这里了。</p>
+
+    <div class="mt-6 max-w-md">
+      <input
+        id="bmSearch"
+        type="search"
+        placeholder="搜索书签"
+        class="tool-input"
+      />
+    </div>
+  </section>
+
+  <section class="container-page pb-20">
+    {categories.map((cat) => (
+      <section class="mb-10" data-category={cat}>
+        <h2 class="font-hand text-2xl text-accent mb-4">{cat}</h2>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {bookmarks.filter((b) => b.category === cat).map((b) => (
+            <a
+              href={b.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="paper-card p-4 bookmark-card"
+              data-search={searchable(b)}
+            >
+              <div class="flex items-start gap-3">
+                {b.icon && <span class="text-xl">{b.icon}</span>}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-sm truncate">{b.name}</span>
+                    <svg class="w-3 h-3 text-[var(--color-text-secondary)] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                  </div>
+                  <p class="text-xs text-[var(--color-text-secondary)] mt-1 line-clamp-2">{b.desc}</p>
+                </div>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
+    <p id="bmNone" class="hidden text-center text-[var(--color-text-secondary)] py-16">没有找到匹配的书签。</p>
+  </section>
+
+  <script>
+    const input = document.getElementById('bmSearch');
+    const cards = [...document.querySelectorAll('.bookmark-card')];
+    const sections = [...document.querySelectorAll('[data-category]')];
+    const none = document.getElementById('bmNone');
+
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let visible = 0;
+      sections.forEach((s) => {
+        let n = 0;
+        s.querySelectorAll('.bookmark-card').forEach((c) => {
+          const hit = !q || c.dataset.search.includes(q);
+          c.style.display = hit ? '' : 'none';
+          if (hit) n++;
+        });
+        s.style.display = n ? '' : 'none';
+        visible += n;
+      });
+      none.classList.toggle('hidden', visible > 0);
+    });
+  </script>
+</BaseLayout>

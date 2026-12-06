@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Giscus from '../../components/Giscus.astro';
+import ArticleAi from '../../components/ArticleAi.astro';
 import Toc from '../../components/Toc.astro';
 import BackToTop from '../../components/BackToTop.astro';
 import { getCollection } from 'astro:content';
@@ -20,22 +21,44 @@ export async function getStaticPaths() {
     const bd = b.data.date instanceof Date ? b.data.date : new Date(b.data.date);
     return bd.valueOf() - ad.valueOf();
   });
-  return sorted.map((post, i) => ({
-    params: { slug: post.slug.replace(/\//g, '-') },
-    props: {
-      post,
-      prev: i < sorted.length - 1 ? sorted[i + 1] : null,
-      next: i > 0 ? sorted[i - 1] : null,
-    },
-  }));
+  return sorted.map((post, i) => {
+    const safePostDate = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
+    const score = (candidate) => {
+      const overlap = (candidate.data.tags || []).filter((t) => (post.data.tags || []).includes(t)).length;
+      const sameCat = (candidate.data.categories || []).some((c) => (post.data.categories || []).includes(c)) ? 1 : 0;
+      const sameYear = (candidate.data.date instanceof Date ? candidate.data.date : new Date(candidate.data.date)).getFullYear() === safePostDate.getFullYear() ? 0.5 : 0;
+      return overlap * 2 + sameCat + sameYear;
+    };
+    const absTime = (p) => (p.data.date instanceof Date ? p.data.date : new Date(p.data.date)).getTime() - safePostDate.getTime();
+    const related = validBlog
+      .filter((p) => p.slug !== post.slug)
+      .map((p) => ({ p, s: score(p) }))
+      .sort((a, b) => b.s - a.s || absTime(a.p) - absTime(b.p))
+      .slice(0, 4)
+      .map((x) => x.p);
+    return {
+      params: { slug: post.slug.replace(/\//g, '-') },
+      props: {
+        post,
+        prev: i < sorted.length - 1 ? sorted[i + 1] : null,
+        next: i > 0 ? sorted[i - 1] : null,
+        related,
+      },
+    };
+  });
 }
 
-const { post, prev, next } = Astro.props;
+const { post, prev, next, related } = Astro.props;
 const { Content, headings } = await post.render();
 
 const safeDate = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
 const formattedDate = format(safeDate, 'yyyy年M月d日', { locale: zhCN });
-const readingTime = Math.max(1, Math.round((post.body || '').length / 400));
+const readingTime = (() => {
+  const body = post.body || '';
+  const zhCount = (body.match(/[一-龥]/g) || []).length;
+  const enWords = (body.match(/[a-zA-Z]+/g) || []).length;
+  return Math.max(1, Math.ceil(zhCount / 300 + enWords / 200));
+})();
 
 const slug = post.slug.replace(/\//g, '-');
 const prevSlug = prev ? prev.slug.replace(/\//g, '-') : null;
@@ -56,6 +79,8 @@ const wrapperClass = tocHeadings.length > 0
 
     <article class="toc-note-card px-5 py-10 md:px-8 md:py-14 pt-12">
       <span class="tape"></span>
+
+      <ArticleAi />
 
       <nav class="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] mb-6 flex-wrap">
         <a href={`${base}/`} data-zh="首页" data-en="Home" class="hover:text-accent transition-colors">首页</a>
@@ -128,18 +153,36 @@ const wrapperClass = tocHeadings.length > 0
 
       <nav class="mt-10 grid md:grid-cols-2 gap-4">
         {prev ? (
-          <a href={`/posts/${prevSlug}`} class="zhiyu-card group p-5">
+          <a href={`${base}/posts/${prevSlug}`} class="zhiyu-card group p-5">
             <div class="text-xs text-[var(--color-text-secondary)] mb-1">← 上一篇</div>
             <div class="font-medium group-hover:text-accent transition-colors line-clamp-2">{prev.data.title}</div>
           </a>
         ) : <div></div>}
         {next ? (
-          <a href={`/posts/${nextSlug}`} class="zhiyu-card group p-5 md:text-right">
+          <a href={`${base}/posts/${nextSlug}`} class="zhiyu-card group p-5 md:text-right">
             <div class="text-xs text-[var(--color-text-secondary)] mb-1">下一篇 →</div>
             <div class="font-medium group-hover:text-accent transition-colors line-clamp-2">{next.data.title}</div>
           </a>
         ) : <div></div>}
       </nav>
+
+      {related.length > 0 && (
+        <section class="mt-12">
+          <h2 class="font-hand text-2xl text-accent mb-5">相关文章</h2>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {related.map((r) => {
+              const rSlug = r.slug.replace(/\//g, '-');
+              const rDate = r.data.date instanceof Date ? r.data.date : new Date(r.data.date);
+              return (
+                <a href={`${base}/posts/${rSlug}`} class="zhiyu-card p-4 block">
+                  <div class="text-xs text-[var(--color-text-secondary)] mb-1">{format(rDate, 'yyyy年M月')}</div>
+                  <div class="text-sm font-medium group-hover:text-accent transition-colors line-clamp-2">{r.data.title}</div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <div class="mt-12">
         <Giscus />

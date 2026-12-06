@@ -1,0 +1,167 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
+
+const title = '时光轴';
+const description = 'Cleamy 的笔记时光轴，按年份展开的一页页生活轨迹。';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const posts = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
+const valid = posts.filter((p) => {
+  const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+  return !isNaN(d.getTime());
+});
+const sorted = [...valid].sort((a, b) => {
+  const ad = a.data.date instanceof Date ? a.data.date : new Date(a.data.date);
+  const bd = b.data.date instanceof Date ? b.data.date : new Date(b.data.date);
+  return bd.valueOf() - ad.valueOf();
+});
+
+const byYear = new Map();
+for (const p of sorted) {
+  const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+  const y = d.getFullYear();
+  if (!byYear.has(y)) byYear.set(y, []);
+  byYear.get(y).push(p);
+}
+
+const bestYear = [...byYear.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+const years = [...byYear.keys()].sort((a, b) => b - a);
+---
+
+<BaseLayout title={title} description={description} canonical={`${base}/timeline/`}>
+  <section class="container-page pt-14 md:pt-20 pb-12">
+    <p class="font-hand text-xl text-accent mb-1">✎ Timeline</p>
+    <h1 class="text-3xl md:text-5xl font-bold mb-6">时光轴</h1>
+    <dl class="flex flex-wrap gap-x-8 gap-y-2 mb-10 text-sm">
+      <div><dt class="text-[var(--color-text-secondary)] mr-1">共</dt><dd class="font-hand text-xl text-accent leading-none">{sorted.length}</dd><dt class="text-[var(--color-text-secondary)]">篇</dd></div>
+      <div><dt class="text-[var(--color-text-secondary)] mr-1">跨越</dt><dd class="font-hand text-xl text-accent leading-none">{years.length}</dd><dt class="text-[var(--color-text-secondary)]">年</dd></div>
+      <div><dt class="text-[var(--color-text-secondary)] mr-1">最高产</dt><dd class="font-hand text-xl text-accent leading-none">{bestYear[0]}</dd><dt class="text-[var(--color-text-secondary)]">年（{bestYear[1].length} 篇）</dd></div>
+    </dl>
+
+    <nav class="flex flex-wrap gap-2 mb-10">
+      {years.map((y) => (
+        <a href={`${base}/timeline/#y${y}`} class="tool-btn">{y} 年</a>
+      ))}
+    </nav>
+  </section>
+
+  <section class="container-page pb-24">
+    <div class="timeline">
+      {years.map((y, yi) => (
+        <div id={`y${y}`} class="tl-year">
+          <div class="tl-year-head">
+            <span class="tl-year-num font-hand text-3xl text-accent">{y}</span>
+            <span class="tl-year-count text-xs text-[var(--color-text-secondary)]">{byYear.get(y).length} 篇</span>
+          </div>
+          {byYear.get(y).map((post) => {
+            const d = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
+            const side = yi % 2 === 0 ? 'left' : 'right';
+            return (
+              <article class={`tl-item tl-${side}`}>
+                <div class="tl-node"></div>
+                <a href={`${base}/posts/${post.slug.replace(/\//g, '-')}`} class="paper-card p-4">
+                  <div class="text-xs text-[var(--color-text-secondary)] mb-1">{format(d, 'yyyy年M月d日', { locale: zhCN })}</div>
+                  <h3 class="font-bold leading-snug group-hover:text-accent transition-colors">{post.data.title}</h3>
+                  {(post.data.categories || []).length > 0 && (
+                    <p class="text-xs text-[var(--color-text-secondary)] mt-1">{(post.data.categories || []).join(' · ')}</p>
+                  )}
+                  {post.data.description && (
+                    <p class="text-sm text-[var(--color-text-secondary)] mt-2 line-clamp-2">{post.data.description}</p>
+                  )}
+                </a>
+              </article>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .timeline {
+    position: relative;
+    padding-left: 1.5rem;
+  }
+
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background: var(--color-border);
+  }
+
+  .tl-year {
+    position: relative;
+    margin-bottom: 3rem;
+  }
+
+  .tl-year-head {
+    position: relative;
+    margin-left: calc(-1.5rem);
+    padding-left: 0;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .tl-year-head::before {
+    content: '';
+    position: absolute;
+    left: -1.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    border: 2px solid var(--color-bg);
+  }
+
+  @media (min-width: 768px) {
+    .timeline {
+      padding-left: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 3rem;
+    }
+
+    .tl-item {
+      width: 45%;
+      margin-bottom: 1.5rem;
+    }
+
+    .tl-item.tl-right {
+      grid-column: 2;
+    }
+
+    .tl-item.tl-left {
+      grid-column: 1;
+    }
+
+    .tl-year {
+      break-inside: avoid;
+    }
+
+    .tl-year-head {
+      grid-column: 1 / -1;
+      margin-left: 0;
+      max-width: 45%;
+    }
+
+    .timeline::before {
+      left: 50%;
+    }
+  }
+
+  .tl-node {
+    display: none;
+  }
+</style>

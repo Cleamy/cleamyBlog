@@ -1,0 +1,179 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { photos } from '../data/photos';
+
+const title = '相册';
+const description = 'Cleamy 的便签与手账相册，瀑布流浏览，点击放大。';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const categories = [...new Set(photos.map((p) => p.category))];
+---
+
+<BaseLayout title={title} description={description} canonical={`${base}/gallery/`}>
+  <section class="container-page pt-14 md:pt-20 pb-8">
+    <p class="font-hand text-xl text-accent mb-1">✎ Gallery</p>
+    <h1 class="text-3xl md:text-5xl font-bold">相册</h1>
+    <p class="text-[var(--color-text-secondary)] mt-2">便签、手账、笔记的随手拍。点击图片全屏查看。</p>
+
+    <nav class="flex flex-wrap gap-2 mt-5">
+      <button class="tool-btn filter-btn active" data-filter="all">全部（{photos.length}）</button>
+      {categories.map((c) => (
+        <button class="tool-btn filter-btn" data-filter={c}>{c}（{photos.filter((p) => p.category === c).length}）</button>
+      ))}
+    </nav>
+  </section>
+
+  <section class="container-page pb-20">
+    <div id="photoGrid" class="columns-1 sm:columns-2 lg:columns-3 gap-4 [column-fill:_balance]">
+      {photos.map((p, i) => (
+        <figure class="gallery-item break-inside-avoid mb-4" data-category={p.category} data-title={p.title} data-desc={p.desc}>
+          <button class="gallery-thumb" data-index={i} aria-label={`查看：${p.title}`}>
+            <img
+              src={`${base}/img/${p.src}`}
+              alt={p.title}
+              loading="lazy"
+              decoding="async"
+              width={640}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 640px"
+            />
+          </button>
+          <figcaption class="mt-2">
+            <div class="font-bold text-sm">{p.title}</div>
+            <div class="text-xs text-[var(--color-text-secondary)] line-clamp-2">{p.desc}</div>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  </section>
+</BaseLayout>
+
+<dialog id="lightbox" class="lb">
+  <img id="lbImg" src="" alt="" />
+  <div class="lb-meta">
+    <div id="lbTitle" class="font-bold"></div>
+    <div id="lbDesc" class="text-xs text-[var(--color-text-secondary)]"></div>
+  </div>
+  <button class="lb-close" aria-label="关闭">×</button>
+  <button class="lb-nav lb-prev" aria-label="上一张">‹</button>
+  <button class="lb-nav lb-next" aria-label="下一张">›</button>
+</dialog>
+
+<script>
+  const grid = document.getElementById('photoGrid');
+  const dialog = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lbImg');
+  const lbTitle = document.getElementById('lbTitle');
+  const lbDesc = document.getElementById('lbDesc');
+  let current = 0;
+
+  const items = () => [...grid.querySelectorAll('.gallery-item')];
+  const visible = () => items().filter((fig) => fig.style.display !== 'none');
+
+  const openLightbox = (fig) => {
+    lbImg.src = fig.querySelector('img').src;
+    lbTitle.textContent = fig.dataset.title;
+    lbDesc.textContent = fig.dataset.desc;
+    dialog.showModal();
+    current = visible().indexOf(fig);
+  };
+
+  const step = (dir) => {
+    const vis = visible();
+    if (!vis.length) return;
+    current = (current + dir + vis.length) % vis.length;
+    openLightbox(vis[current]);
+  };
+
+  grid.addEventListener('click', (e) => {
+    const thumb = e.target.closest('.gallery-thumb');
+    if (thumb) openLightbox(thumb.closest('.gallery-item'));
+  });
+
+  document.querySelector('.lb-prev').addEventListener('click', () => step(-1));
+  document.querySelector('.lb-next').addEventListener('click', () => step(1));
+  document.querySelector('.lb-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (!dialog.open) return;
+    if (e.key === 'Escape') dialog.close();
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+  });
+
+  document.querySelectorAll('.filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.filter;
+      items().forEach((fig) => {
+        fig.style.display = f === 'all' || fig.dataset.category === f ? '' : 'none';
+      });
+    });
+  });
+</script>
+
+<style>
+  .lb {
+    border: none;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.85);
+    margin: auto;
+    max-width: 90vw;
+    max-height: 90vh;
+  }
+
+  .lb::backdrop {
+    background: rgba(0, 0, 0, 0.85);
+  }
+
+  .lb img {
+    max-width: 90vw;
+    max-height: 70vh;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+    border-radius: 8px;
+  }
+
+  .lb-meta {
+    color: #f5f1e8;
+    padding: 0.75rem 1rem 1.25rem;
+    text-align: center;
+  }
+
+  .lb-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+  }
+
+  .lb-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  .lb-prev { left: 12px; }
+  .lb-next { right: 12px; }
+
+  .filter-btn.active {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+</style>

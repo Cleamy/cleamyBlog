@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { friends } from '../data/friends';
+import { site } from '../data/config';
+
+const title = '友链';
+const description = 'Cleamy 的友链页，与有趣的人交换博客。';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<BaseLayout title={title} description={description} canonical={`${base}/friends/`}>
+  <section class="container-page py-12">
+    <div class="max-w-3xl mx-auto">
+      <h1 class="text-3xl md:text-4xl font-hand text-accent mb-6">友链</h1>
+
+      <div class="paper-card p-5 mb-8">
+        <p class="text-sm text-[var(--color-text-secondary)] leading-relaxed">
+          如果你有一个也在写博客的朋友，欢迎互链。申请时请附上你的
+          博客地址、一句话介绍和友链页位置，我看到后会手动添加。
+        </p>
+        <a href={`mailto:${site.email}`} class="tool-btn mt-3 inline-flex">{site.email}</a>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        {friends.map((f) => (
+          <a
+            href={f.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="paper-card p-5 flex items-start gap-3"
+          >
+            <div class="w-10 h-10 rounded-full bg-[var(--color-surface-secondary, var(--color-surface))] border border-[var(--color-border)] flex items-center justify-center font-hand text-lg text-accent flex-shrink-0">
+              {f.avatar ? <img src={f.avatar} alt={f.name} class="w-full h-full rounded-full object-cover" /> : f.name.slice(0, 1)}
+            </div>
+            <div>
+              <div class="font-bold mb-0.5">{f.name}</div>
+              <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed">{f.desc}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
