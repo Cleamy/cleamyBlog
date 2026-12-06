@@ -46,6 +46,8 @@
   body {
     background-color: var(--color-bg);
     color: var(--color-text);
+    font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+    font-size: 17px;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background-image:
       linear-gradient(var(--color-line) 1px, transparent 1px),

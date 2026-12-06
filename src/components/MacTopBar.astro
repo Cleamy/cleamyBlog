@@ -1,39 +1,32 @@
 ---
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-const items = [
-  { href: `${base}/`, label: '首页' },
-  { href: `${base}/posts`, label: 'BLOG' },
-  { href: `${base}/tools/`, label: '工具箱' },
-  { href: `${base}/timeline/`, label: '时光轴' },
-  { href: `${base}/gallery/`, label: '相册' },
-  { href: `${base}/archives`, label: '归档' },
-  { href: `${base}/friends/`, label: '友链' },
-  { href: `${base}/about`, label: '关于' },
-];
-
-const currentPath = Astro.url.pathname;
-const isActive = (href) => {
-  if (href === `${base}/`) return currentPath === `${base}/` || currentPath === `${base}`;
-  return currentPath.startsWith(href);
-};
 ---
 
 <div id="macTopBar" class="mac-top-bar">
   <div class="mac-left">
-    <span class="mac-apple" aria-hidden="true"></span>
-    {items.map((item) => (
-      <a
-        href={item.href}
-        class={isActive(item.href) ? 'mac-item active' : 'mac-item'}
-        data-zh={item.label}
-        data-en={item.label}
-      >
-        {item.label}
-      </a>
-    ))}
+    <span class="mac-apple" aria-hidden="true">🍎</span>
+    <span class="mac-app-name">Cleamy</span>
+
+    <span class="mac-divider" aria-hidden="true"></span>
+
+    <!-- 功能选择框：语言 -->
+    <div class="mac-seg" role="group" aria-label="语言切换">
+      <button class="mac-seg-btn lang-zh active" data-lang="zh">中</button>
+      <button class="mac-seg-btn lang-en" data-lang="en">EN</button>
+    </div>
+
+    <!-- 功能选择框：主题 -->
+    <div class="mac-seg" role="group" aria-label="主题切换">
+      <button class="mac-seg-btn theme-light" data-theme="light" title="浅色">☀</button>
+      <button class="mac-seg-btn theme-dark" data-theme="dark" title="深色">☾</button>
+    </div>
   </div>
+
   <div class="mac-right">
+    <span class="mac-status" title="Wi-Fi" aria-label="Wi-Fi">📶</span>
+    <span class="mac-status" title="音量" aria-label="音量">🔊</span>
+    <span class="mac-status" title="电池" aria-label="电池">🔋</span>
+    <span class="mac-status mac-status-cal" id="macCalendar" title="日历"></span>
     <span class="mac-clock" id="macClock"></span>
   </div>
 </div>
@@ -64,56 +57,102 @@ const isActive = (href) => {
   .mac-right {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-width: 0;
   }
 
   .mac-left {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .mac-left::-webkit-scrollbar {
-    display: none;
+    overflow: visible;
   }
 
   .mac-apple {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1;
+    cursor: default;
+    padding: 0 0.2rem;
+    opacity: 0.9;
   }
 
-  .mac-item {
+  .mac-app-name {
+    font-weight: 600;
+    color: var(--color-text);
+    padding: 0 0.5rem;
     white-space: nowrap;
-    text-decoration: none;
-    color: inherit;
-    padding: 0 0.35rem;
-    border-radius: 5px;
+  }
+
+
+  .mac-divider {
+    width: 1px;
+    height: 14px;
+    background: var(--color-border);
+    margin: 0 0.35rem;
+  }
+
+  /* MacBook 风格分段选择框 */
+  .mac-seg {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--color-bg);
+    min-height: 18px;
+  }
+
+  .mac-seg-btn {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 10px;
+    color: var(--color-text-secondary);
+    padding: 1px 8px;
+    cursor: pointer;
     transition: background 0.15s, color 0.15s;
   }
 
-  .mac-item:hover {
+  .mac-seg-btn:hover {
     background: var(--color-border);
-    color: var(--color-text);
   }
 
-  .mac-item.active {
-    color: var(--color-accent);
+  .mac-seg-btn.active {
+    background: var(--color-accent);
+    color: #fff;
     font-weight: 600;
+  }
+
+  .mac-right {
+    flex-shrink: 0;
+  }
+
+  .mac-status {
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0.85;
+  }
+
+  .mac-status-cal {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .mac-clock {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     font-size: 11.5px;
+    min-width: 7.5em;
+    text-align: right;
   }
 
   @media (max-width: 767px) {
-    .mac-item {
-      padding: 0 0.25rem;
-      font-size: 11px;
+    .mac-status-cal {
+      display: none;
+    }
+
+    .mac-clock {
+      min-width: 0;
     }
   }
 
@@ -126,9 +165,41 @@ const isActive = (href) => {
 
 <script>
   (function () {
+    // 语言分段控件
+    let langEn = localStorage.getItem('lang') === 'en';
+    const applyLang = () => {
+      document.querySelectorAll('[data-zh]').forEach((el) => {
+          el.textContent = langEn ? (el.dataset.en || el.dataset.zh) : (el.dataset.zh || el.textContent);
+        });
+      document.documentElement.lang = langEn ? 'en' : 'zh-CN';
+      document.querySelectorAll('.lang-zh').forEach((b) => b.classList.toggle('active', !langEn));
+      document.querySelectorAll('.lang-en').forEach((b) => b.classList.toggle('active', langEn));
+    };
+    document.querySelectorAll('.lang-zh, .lang-en').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        langEn = btn.dataset.lang === 'en';
+        localStorage.setItem('lang', langEn ? 'en' : 'zh');
+        applyLang();
+      });
+    });
+    applyLang();
+
+    // 主题分段控件
+    const setTheme = (dark) => {
+      document.documentElement.classList.toggle('dark', dark);
+      localStorage.setItem('theme', dark ? 'dark' : 'light');
+      document.querySelectorAll('.theme-light').forEach((b) => b.classList.toggle('active', !dark));
+      document.querySelectorAll('.theme-dark').forEach((b) => b.classList.toggle('active', dark));
+    };
+    setTheme(localStorage.getItem('theme') === 'dark' ||
+      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches));
+    document.querySelectorAll('.theme-light, .theme-dark').forEach((btn) => {
+      btn.addEventListener('click', () => setTheme(btn.dataset.theme === 'dark'));
+    });
+
     const clock = document.getElementById('macClock');
+    const calendar = document.getElementById('macCalendar');
     const fmt = new Intl.DateTimeFormat('zh-CN', {
-      weekday: 'short',
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
@@ -136,7 +207,16 @@ const isActive = (href) => {
       second: '2-digit',
       hour12: false,
     });
-    const render = () => { clock.textContent = fmt.format(new Date()); };
+    const fmtDate = new Intl.DateTimeFormat('zh-CN', {
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+    });
+    const render = () => {
+      const now = new Date();
+      clock.textContent = fmt.format(now);
+      calendar.textContent = fmtDate.format(now);
+    };
     render();
     setInterval(render, 1000);
   })();
