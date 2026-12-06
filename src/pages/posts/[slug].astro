@@ -59,6 +59,7 @@ const readingTime = (() => {
   const enWords = (body.match(/[a-zA-Z]+/g) || []).length;
   return Math.max(1, Math.ceil(zhCount / 300 + enWords / 200));
 })();
+const wordCount = ((post.body || '').match(/[一-龥]/g) || []).length + ((post.body || '').match(/[a-zA-Z]+/g) || []).length;
 
 const slug = post.slug.replace(/\//g, '-');
 const prevSlug = prev ? prev.slug.replace(/\//g, '-') : null;
@@ -97,12 +98,14 @@ const wrapperClass = tocHeadings.length > 0
       </nav>
 
       <header class="mb-10">
-        <div class="mb-5">
-          <div class="article-date-chip">
-            <span>✎ {formattedDate}</span>
-            <span class="opacity-60" data-zh={`· 约 ${readingTime} 分钟阅读`} data-en={`· ~${readingTime} min read`}>· 约 {readingTime} 分钟阅读</span>
-          </div>
+        <div class="article-date-chip">
+          <span>✎ {formattedDate}</span>
         </div>
+        <p class="reading-time mt-2 text-[15px] text-[var(--color-text-secondary)]">
+          <span data-zh={`约 ${readingTime} 分钟阅读`} data-en={`约 ${readingTime} min read`}>约 {readingTime} 分钟阅读</span>
+          <span class="reading-meta">· {wordCount} 字</span>
+        </p>
+      </header>
 
         <h1 class="text-3xl md:text-4xl font-hand leading-tight mb-5 text-[var(--color-text)]">
           <span class="hand-underline">{post.data.title}</span>
@@ -217,3 +220,17 @@ const wrapperClass = tocHeadings.length > 0
     });
   </script>
 </BaseLayout>
+
+<style>
+  .reading-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .reading-meta {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    opacity: 0.75;
+  }
+</style>

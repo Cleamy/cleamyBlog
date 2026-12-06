@@ -1,223 +1,541 @@
 ---
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const SUB_DATA: Record<string, any[]> = {
+  text: [
+    { radio: 'textsize', label: '小', value: 'sm' },
+    { radio: 'textsize', label: '标准', value: 'md' },
+    { radio: 'textsize', label: '大', value: 'lg' },
+  ],
+  theme: [
+    { radio: 'depth', label: '浅色', value: 'light' },
+    { radio: 'depth', label: '深色', value: 'dark' },
+    { sep: true },
+    { label: '配色', isLabel: true },
+    { radio: 'accent', label: '暖棕', value: 'brown' },
+    { radio: 'accent', label: '深蓝', value: 'blue' },
+    { radio: 'accent', label: '森绿', value: 'green' },
+  ],
+  lang: [
+    { radio: 'lang', label: '中文', value: 'zh' },
+    { radio: 'lang', label: 'English', value: 'en' },
+  ],
+  author: [
+    { link: 'https://github.com/cleamy', label: '作者主页', blank: true },
+    { link: 'mailto:keycleamy@gmail.com', label: '邮箱' },
+    { link: 'https://github.com/cleamy', label: 'GitHub' },
+    { link: 'https://gitee.com/cleamy/cleamy-personal-blog', label: 'Gitee', blank: true },
+  ],
+  commands: [
+    { label: '本站命令', isLabel: true },
+    { cmd: 'search', label: '打开搜索', hint: '⌘K' },
+    { cmd: 'theme', label: '切换深浅主题' },
+    { cmd: 'accent', label: '切换配色' },
+    { cmd: 'top', label: '回到顶部' },
+    { cmd: 'copylink', label: '复制当前链接' },
+    { cmd: 'textsize-md', label: '文字大小：标准' },
+    { cmd: 'textsize-lg', label: '文字大小：大' },
+  ],
+};
 ---
 
-<div id="macTopBar" class="mac-top-bar">
-  <div class="mac-left">
-    <span class="mac-apple" aria-hidden="true">🍎</span>
-    <span class="mac-app-name">Cleamy</span>
+<!-- macOS 菜单栏：视图 / 帮助 两级菜单（内容服务端预渲染，脚本只做显隐定位） -->
+<header class="menubar">
+  <div class="mb-left">
+    <span class="mb-apple" aria-hidden="true">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16.7 12.9c0-2.3 1.9-3.5 2-3.6-1.1-1.6-2.8-1.9-3.4-1.9-1.4-.1-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.9 2.3-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.8 2.3 3.1 2.3 1.2 0 1.7-.8 3-.8s1.8.8 3 .8c1.3 0 2.2-1.1 3-2.2.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-4zM14.6 5.9c.6-.8 1-1.9.9-3-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2-.5 2.7-1.3z"/></svg>
+    </span>
+    <span class="mb-appname">Cleamy</span>
 
-    <span class="mac-divider" aria-hidden="true"></span>
-
-    <!-- 功能选择框：语言 -->
-    <div class="mac-seg" role="group" aria-label="语言切换">
-      <button class="mac-seg-btn lang-zh active" data-lang="zh">中</button>
-      <button class="mac-seg-btn lang-en" data-lang="en">EN</button>
+    <div class="mb-item">
+      <button class="mb-btn" data-flyout="fly-view">视图</button>
+      <div class="mb-flyout" id="fly-view" hidden>
+        <div class="mb-row has-sub" data-sub="fly-sub-text">文字<span class="mb-arrow">▸</span></div>
+        <div class="mb-row has-sub" data-sub="fly-sub-theme">主题<span class="mb-arrow">▸</span></div>
+        <div class="mb-row has-sub" data-sub="fly-sub-lang">语言<span class="mb-arrow">▸</span></div>
+      </div>
     </div>
 
-    <!-- 功能选择框：主题 -->
-    <div class="mac-seg" role="group" aria-label="主题切换">
-      <button class="mac-seg-btn theme-light" data-theme="light" title="浅色">☀</button>
-      <button class="mac-seg-btn theme-dark" data-theme="dark" title="深色">☾</button>
+    <div class="mb-item">
+      <button class="mb-btn" data-flyout="fly-help">帮助</button>
+      <div class="mb-flyout" id="fly-help" hidden>
+        <div class="mb-row has-sub" data-sub="fly-sub-author">作者<span class="mb-arrow">▸</span></div>
+        <div class="mb-row" data-mail="keycleamy@gmail.com">反馈…</div>
+        <div class="mb-row has-sub" data-sub="fly-sub-commands">命令<span class="mb-arrow">▸</span></div>
+      </div>
     </div>
   </div>
 
-  <div class="mac-right">
-    <span class="mac-status" title="Wi-Fi" aria-label="Wi-Fi">📶</span>
-    <span class="mac-status" title="音量" aria-label="音量">🔊</span>
-    <span class="mac-status" title="电池" aria-label="电池">🔋</span>
-    <span class="mac-status mac-status-cal" id="macCalendar" title="日历"></span>
-    <span class="mac-clock" id="macClock"></span>
+  <div class="mb-right">
+    <button id="searchTrigger" class="mb-icon" aria-label="搜索" title="搜索（⌘K）">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+    </button>
+    <span class="mb-icon" title="Wi-Fi">
+      <svg width="14" height="11" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6.5C6 2.5 18 2.5 22 6.5M5.5 10c3-3 10-3 13 0M9 13.5c1.2-1.2 3.8-1.2 5 0"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/></svg>
+    </span>
+    <span class="mb-icon" title="音量">
+      <svg width="13" height="11" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3l5 4V4L6 8H3z" fill="currentColor" stroke="none"/><path d="M15 7.5a4.5 4.5 0 0 1 0 5M17.5 5.5a8 8 0 0 1 0 9"/></svg>
+    </span>
+    <span class="mb-icon" title="电池">
+      <svg width="20" height="11" viewBox="0 0 28 16" fill="none"><rect x="1" y="1" width="22" height="14" rx="3.5" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="3.5" width="14" height="9" rx="1.5" fill="currentColor"/><path d="M25 5.5v5a2.5 2.5 0 0 0 0-5z" fill="currentColor"/></svg>
+    </span>
+    <span class="mb-cal" id="macCalendar"></span>
+    <span class="mb-clock" id="macClock"></span>
+  </div>
+</header>
+
+<!-- 三级子菜单容器（内容服务端预渲染，脚本只定位显隐） -->
+<div id="subLayer" class="mb-sub" hidden>
+  <div id="sub-text" hidden>
+    {SUB_DATA.text.map((e: any) => (
+      <div class="mb-row radio" data-radio={e.radio} data-value={e.value}><span>{e.label}</span><span class="mb-check">✓</span></div>
+    ))}
+  </div>
+  <div id="sub-theme" hidden>
+    {SUB_DATA.theme.map((e: any) => e.sep
+      ? <div class="mb-sep"></div>
+      : e.isLabel
+        ? <div class="mb-label">{e.label}</div>
+        : <div class="mb-row radio" data-radio={e.radio} data-value={e.value}><span>{e.label}</span><span class="mb-check">✓</span></div>
+    )}
+  </div>
+  <div id="sub-lang" hidden>
+    {SUB_DATA.lang.map((e: any) => (
+      <div class="mb-row radio" data-radio={e.radio} data-value={e.value}><span>{e.label}</span><span class="mb-check">✓</span></div>
+    ))}
+  </div>
+  <div id="sub-author" hidden>
+    {SUB_DATA.author.map((e: any) => (
+      <a class="mb-link" href={e.link} target={e.blank ? '_blank' : undefined} rel={e.blank ? 'noopener' : undefined}>{e.label}</a>
+    ))}
+  </div>
+  <div id="sub-commands" hidden>
+    {SUB_DATA.commands.map((e: any) => e.isLabel
+      ? <div class="mb-label">{e.label}</div>
+      : <div class="mb-row" data-cmd={e.cmd}><span>{e.label}</span>{e.hint && <span class="mb-hint">{e.hint}</span>}</div>
+    )}
   </div>
 </div>
 
 <style>
-  .mac-top-bar {
+  .menubar {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 30px;
+    top: 0; left: 0; right: 0;
+    height: 28px;
     z-index: 60;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 0.7rem;
-    background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-    backdrop-filter: blur(16px) saturate(1.4);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    padding: 0 0.65rem;
+    background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--color-border);
     font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--color-text-secondary);
     user-select: none;
   }
 
-  .mac-left,
-  .mac-right {
+  .mb-left,
+  .mb-right {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.1rem;
     min-width: 0;
   }
 
-  .mac-left {
-    overflow: visible;
+  .mb-apple {
+    display: inline-flex;
+    padding: 0 0.3rem 0 0.5rem;
+    color: var(--color-text);
   }
 
-  .mac-apple {
-    border: none;
-    background: transparent;
-    font-size: 13px;
-    line-height: 1;
-    cursor: default;
-    padding: 0 0.2rem;
-    opacity: 0.9;
-  }
-
-  .mac-app-name {
+  .mb-appname {
     font-weight: 600;
     color: var(--color-text);
-    padding: 0 0.5rem;
+    padding-right: 0.6rem;
     white-space: nowrap;
   }
 
-
-  .mac-divider {
-    width: 1px;
-    height: 14px;
-    background: var(--color-border);
-    margin: 0 0.35rem;
+  .mb-item {
+    position: relative;
   }
 
-  /* MacBook 风格分段选择框 */
-  .mac-seg {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    overflow: hidden;
-    background: var(--color-bg);
-    min-height: 18px;
-  }
-
-  .mac-seg-btn {
+  .mb-btn {
     border: none;
     background: transparent;
     font-family: inherit;
-    font-size: 10px;
-    color: var(--color-text-secondary);
-    padding: 1px 8px;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    font-size: 12.5px;
+    color: inherit;
+    padding: 2px 0.6rem;
+    border-radius: 4px;
+    cursor: default;
+    white-space: nowrap;
   }
 
-  .mac-seg-btn:hover {
+  .mb-item:hover .mb-btn {
+    background: var(--color-border);
+    color: var(--color-text);
+  }
+
+  .mb-flyout {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    min-width: 168px;
+    background: var(--color-surface);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(16, 24, 40, 0.14);
+    padding: 4px;
+    z-index: 70;
+  }
+
+  .mb-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 24px;
+    padding: 0 9px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: var(--color-text);
+    white-space: nowrap;
+    cursor: default;
+    transition: background 0.08s;
+  }
+
+  .mb-row:hover {
     background: var(--color-border);
   }
 
-  .mac-seg-btn.active {
-    background: var(--color-accent);
-    color: #fff;
-    font-weight: 600;
+  .mb-row.radio.is-on .mb-check {
+    opacity: 1;
+    font-weight: 700;
   }
 
-  .mac-right {
+  .mb-check {
+    opacity: 0;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    margin-left: auto;
+    padding-left: 1.5rem;
+  }
+
+  .mb-arrow {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--color-text-secondary);
+  }
+
+  .mb-row.has-sub:hover .mb-arrow {
+    color: var(--color-text);
+  }
+
+  .mb-sep {
+    height: 1px;
+    background: var(--color-border);
+    margin: 4px 6px;
+  }
+
+  .mb-label {
+    font-size: 10.5px;
+    color: var(--color-text-secondary);
+    opacity: 0.7;
+    padding: 3px 9px 1px;
+    letter-spacing: 0.04em;
+  }
+
+  .mb-hint {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--color-text-secondary);
+  }
+
+  /* ——— 三级子菜单 ——— */
+  .mb-sub {
+    position: fixed;
+    z-index: 80;
+    min-width: 196px;
+    background: var(--color-surface);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(16, 24, 40, 0.14);
+    padding: 4px;
+    top: 0; left: 0;
+  }
+
+  .mb-sub .mb-row {
+    display: block;
+    cursor: pointer;
+  }
+
+  .mb-sub .mb-link {
+    display: block;
+    padding: 0 9px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: var(--color-text);
+    white-space: nowrap;
+    text-decoration: none;
+    min-height: 24px;
+    line-height: 24px;
+    transition: background 0.08s;
+  }
+
+  .mb-sub .mb-link:hover {
+    background: var(--color-border);
+  }
+
+  /* ——— 状态簇 ——— */
+  .mb-right {
     flex-shrink: 0;
+    gap: 0.05rem;
   }
 
-  .mac-status {
-    font-size: 12px;
-    line-height: 1;
-    opacity: 0.85;
+  .mb-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-secondary);
+    padding: 1px 0.4rem;
+    border-radius: 4px;
+    cursor: default;
+    transition: background 0.12s, color 0.12s;
   }
 
-  .mac-status-cal {
+  #searchTrigger {
+    cursor: pointer;
+  }
+
+  .mb-icon:hover {
+    background: var(--color-border);
+    color: var(--color-text);
+  }
+
+  .mb-cal {
     font-size: 11px;
     font-variant-numeric: tabular-nums;
+    padding: 0 0.25rem;
     white-space: nowrap;
   }
 
-  .mac-clock {
+  .mb-clock {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     font-size: 11.5px;
-    min-width: 7.5em;
+    min-width: 7.4em;
     text-align: right;
+    padding-right: 0.25rem;
   }
 
-  @media (max-width: 767px) {
-    .mac-status-cal {
-      display: none;
-    }
+  :global(body[data-textsize="sm"]) { font-size: 15px; }
+  :global(body[data-textsize="lg"]) { font-size: 19px; }
 
-    .mac-clock {
-      min-width: 0;
-    }
+  :global(html[data-accent="brown"]) { --color-accent: #9c6b4a; --color-accent-light: #b58463; --color-accent-dark: #75503a; }
+  :global(html[data-accent="blue"]) { --color-accent: #5a7d9a; --color-accent-light: #7d9ab5; --color-accent-dark: #4a6480; }
+  :global(html[data-accent="green"]) { --color-accent: #6b8f6e; --color-accent-light: #8fae91; --color-accent-dark: #557153; }
+
+  @media (max-width: 767px) {
+    .mb-appname { display: none; }
+    .mb-cal { display: none; }
+    .mb-clock { min-width: 0; }
   }
 
   @media print {
-    .mac-top-bar {
-      display: none;
-    }
+    .menubar { display: none; }
   }
 </style>
 
-<script>
+<script is:inline>
   (function () {
-    // 语言分段控件
-    let langEn = localStorage.getItem('lang') === 'en';
-    const applyLang = () => {
-      document.querySelectorAll('[data-zh]').forEach((el) => {
-          el.textContent = langEn ? (el.dataset.en || el.dataset.zh) : (el.dataset.zh || el.textContent);
-        });
-      document.documentElement.lang = langEn ? 'en' : 'zh-CN';
-      document.querySelectorAll('.lang-zh').forEach((b) => b.classList.toggle('active', !langEn));
-      document.querySelectorAll('.lang-en').forEach((b) => b.classList.toggle('active', langEn));
+    var subLayer = document.getElementById('subLayer');
+    var subPanels = {
+      'fly-sub-text': document.getElementById('sub-text'),
+      'fly-sub-theme': document.getElementById('sub-theme'),
+      'fly-sub-lang': document.getElementById('sub-lang'),
+      'fly-sub-author': document.getElementById('sub-author'),
+      'fly-sub-commands': document.getElementById('sub-commands'),
     };
-    document.querySelectorAll('.lang-zh, .lang-en').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        langEn = btn.dataset.lang === 'en';
-        localStorage.setItem('lang', langEn ? 'en' : 'zh');
-        applyLang();
+    var openFlyout = null;
+    var hoverTimer = null;
+
+    function stateOf(key) {
+      if (key === 'textsize') return document.body.dataset.textsize || 'md';
+      if (key === 'depth') return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      if (key === 'accent') return document.documentElement.dataset.accent || 'brown';
+      if (key === 'lang') return localStorage.getItem('lang') === 'en' ? 'en' : 'zh';
+      return '';
+    }
+
+    function apply(key, value) {
+      if (key === 'textsize') {
+        document.body.dataset.textsize = value;
+      } else if (key === 'depth') {
+        document.documentElement.classList.toggle('dark', value === 'dark');
+        localStorage.setItem('theme', value);
+      } else if (key === 'accent') {
+        document.documentElement.dataset.accent = value;
+        localStorage.setItem('accent', value);
+      } else if (key === 'lang') {
+        localStorage.setItem('lang', value);
+        applyLang(value === 'en');
+      }
+      refreshChecks();
+    }
+
+    function applyLang(en) {
+      document.querySelectorAll('[data-zh]').forEach(function (el) {
+        el.textContent = en ? (el.dataset.en || el.dataset.zh) : (el.dataset.zh || el.textContent);
+      });
+      document.documentElement.lang = en ? 'en' : 'zh-CN';
+    }
+
+    function runCmd(cmd) {
+      var overlay = document.getElementById('searchOverlay');
+      if (cmd === 'search') {
+        overlay.hidden = false;
+        overlay.classList.add('open');
+        setTimeout(function () { var i = document.getElementById('searchInput'); i && i.focus(); }, 40);
+      } else if (cmd === 'theme') {
+        apply('depth', stateOf('depth') === 'dark' ? 'light' : 'dark');
+      } else if (cmd === 'accent') {
+        var c = ['brown', 'blue', 'green'];
+        apply('accent', c[(c.indexOf(stateOf('accent')) + 1) % 3]);
+      } else if (cmd === 'top') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (cmd === 'copylink') {
+        navigator.clipboard && navigator.clipboard.writeText(window.location.href);
+      } else if (cmd.indexOf('textsize') === 0) {
+        apply('textsize', cmd.slice(8) || 'md');
+      }
+    }
+
+    function refreshChecks() {
+      document.querySelectorAll('.mb-sub .mb-row.radio').forEach(function (row) {
+        row.classList.toggle('is-on', stateOf(row.dataset.radio) === row.dataset.value);
+      });
+    }
+
+    function closeSub() {
+      subLayer.hidden = true;
+      Object.keys(subPanels).forEach(function (k) { subPanels[k].hidden = true; });
+    }
+
+    function closeAll() {
+      document.querySelectorAll('.mb-flyout').forEach(function (f) { f.hidden = true; });
+      closeSub();
+      openFlyout = null;
+    }
+
+    /* 一级菜单点击 */
+    document.querySelectorAll('.mb-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var flyout = document.getElementById(btn.dataset.flyout);
+        var wasOpen = !flyout.hidden;
+        closeAll();
+        if (!wasOpen) {
+          flyout.hidden = false;
+          openFlyout = flyout;
+        }
       });
     });
-    applyLang();
 
-    // 主题分段控件
-    const setTheme = (dark) => {
-      document.documentElement.classList.toggle('dark', dark);
-      localStorage.setItem('theme', dark ? 'dark' : 'light');
-      document.querySelectorAll('.theme-light').forEach((b) => b.classList.toggle('active', !dark));
-      document.querySelectorAll('.theme-dark').forEach((b) => b.classList.toggle('active', dark));
-    };
-    setTheme(localStorage.getItem('theme') === 'dark' ||
-      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches));
-    document.querySelectorAll('.theme-light, .theme-dark').forEach((btn) => {
-      btn.addEventListener('click', () => setTheme(btn.dataset.theme === 'dark'));
+    /* 二级 has-sub：悬停展开三级 */
+    document.querySelectorAll('.mb-row.has-sub').forEach(function (row) {
+      row.addEventListener('mouseenter', function () {
+        clearTimeout(hoverTimer);
+        var subKey = row.dataset.sub;
+        hoverTimer = setTimeout(function () {
+          var flyout = row.closest('.mb-flyout');
+          var fr = flyout.getBoundingClientRect();
+          var rr = row.getBoundingClientRect();
+          Object.keys(subPanels).forEach(function (k) { subPanels[k].hidden = true; });
+          var panel = subPanels[subKey];
+          if (panel) {
+            panel.hidden = false;
+            subLayer.hidden = false;
+            subLayer.style.left = (fr.right + 2) + 'px';
+            subLayer.style.top = rr.top + 'px';
+          }
+        }, 140);
+      });
+      row.addEventListener('mouseleave', function () {
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(closeSub, 220);
+      });
     });
 
-    const clock = document.getElementById('macClock');
-    const calendar = document.getElementById('macCalendar');
-    const fmt = new Intl.DateTimeFormat('zh-CN', {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
+    subLayer.addEventListener('mouseenter', function () {
+      clearTimeout(hoverTimer);
     });
-    const fmtDate = new Intl.DateTimeFormat('zh-CN', {
-      month: '2-digit',
-      day: '2-digit',
-      weekday: 'short',
+    subLayer.addEventListener('mouseleave', function () {
+      hoverTimer = setTimeout(closeSub, 220);
     });
-    const render = () => {
-      const now = new Date();
-      clock.textContent = fmt.format(now);
-      calendar.textContent = fmtDate.format(now);
+
+    /* 三级：radio 切换 / 命令执行 */
+    subLayer.addEventListener('click', function (e) {
+      var row = e.target.closest('.mb-row');
+      if (!row) return;
+      if (row.dataset.radio) {
+        apply(row.dataset.radio, row.dataset.value);
+      } else if (row.dataset.cmd) {
+        runCmd(row.dataset.cmd);
+        closeAll();
+      }
+    });
+
+    /* 文档点击关闭 */
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.mb-item') && !e.target.closest('.mb-sub')) closeAll();
+    });
+
+    /* 搜索触发 */
+    var trigger = document.getElementById('searchTrigger');
+    var overlay = document.getElementById('searchOverlay');
+    trigger.addEventListener('click', function () {
+      overlay.hidden = false;
+      overlay.classList.add('open');
+      setTimeout(function () { var i = document.getElementById('searchInput'); i && i.focus(); }, 40);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      var searchOpen = !overlay.hidden;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (searchOpen) { overlay.classList.remove('open'); overlay.hidden = true; }
+        else { overlay.hidden = false; overlay.classList.add('open'); setTimeout(function () { var i = document.getElementById('searchInput'); i && i.focus(); }, 40); }
+        return;
+      }
+      if (e.key === 'Escape') {
+        closeAll();
+        if (searchOpen) { overlay.classList.remove('open'); overlay.hidden = true; }
+      }
+    });
+
+    /* 初始化 */
+    (function init() {
+      if (localStorage.getItem('theme') === 'dark' ||
+          (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+      var acc = localStorage.getItem('accent');
+      if (acc) document.documentElement.dataset.accent = acc;
+      document.body.dataset.textsize = localStorage.getItem('textsize') || 'md';
+      applyLang(localStorage.getItem('lang') === 'en');
+      refreshChecks();
+    })();
+
+    /* 时钟 */
+    var clock = document.getElementById('macClock');
+    var cal = document.getElementById('macCalendar');
+    var f1 = new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    var f2 = new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', weekday: 'short' });
+    var tick = function () {
+      var now = new Date();
+      clock.textContent = f1.format(now);
+      cal.textContent = f2.format(now);
     };
-    render();
-    setInterval(render, 1000);
+    tick();
+    setInterval(tick, 1000);
   })();
 </script>

@@ -14,7 +14,7 @@ for (const post of validBlog) {
   }
 }
 const sortedCategories = [...categories.entries()].sort((a, b) => b[1] - a[1]);
-const maxCount = Math.max(...sortedCategories.map((c) => c[1]));
+
 const title = '分类';
 const description = '所有文章分类';
 ---
@@ -32,27 +32,89 @@ const description = '所有文章分类';
       <p class="text-[var(--color-text-secondary)] font-hand text-xl">共 ${sortedCategories.length} 个分类</p>
     </div>
 
-    <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-      {sortedCategories.map(([cat, count], i) => {
-        const scale = 0.85 + (count / maxCount) * 0.15;
-        const rotations = ['-rotate-1', 'rotate-1', '-rotate-0', 'rotate-0', '-rotate-2', 'rotate-2'];
-        const colors = ['bg-sticky-yellow', 'bg-sticky-pink', 'bg-sticky-blue', 'bg-sticky-green'];
-        const stickyColor = colors[i % colors.length];
-        const rotation = rotations[i % rotations.length];
-        return (
-          <a
-            href={`/categories/${encodeURIComponent(cat)}`}
-            class:list={['block rounded-lg p-5 transition-all hover:-translate-y-1 hover:rotate-0 hover:scale-105', stickyColor, rotation]}
-            style="box-shadow: 3px 3px 8px rgba(0,0,0,0.08);"
-          >
-            <div class="font-bold text-lg mb-1 truncate">{cat}</div>
-            <div class="font-hand text-base opacity-70">{count} 篇</div>
-            <div class="mt-2 h-1 bg-black/10 rounded-full overflow-hidden">
-              <div class="h-full bg-black/30 rounded-full" style={`width: ${(count / maxCount) * 100}%`}></div>
-            </div>
-          </a>
-        );
-      })}
+    <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-5xl mx-auto">
+      {sortedCategories.map(([cat, count]) => (
+        <a href={`/categories/${encodeURIComponent(cat)}`} class="cat-card group">
+          <div class="cat-card-top">
+            <div class="cat-card-name">{cat}</div>
+            <div class="cat-card-count">{count} <span>篇</span></div>
+          </div>
+          <div class="cat-card-bar">
+            <div class="cat-card-bar-fill" style={`width: ${Math.max(8, (count / sortedCategories[0][1]) * 100)}%`}></div>
+          </div>
+        </a>
+      ))}
     </div>
   </div>
 </BaseLayout>
+
+<style>
+  .cat-card {
+    display: block;
+    padding: 1.1rem 1.15rem;
+    border-radius: 12px;
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-surface) 92%, var(--color-text) 8%);
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+    text-decoration: none;
+    color: var(--color-text);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.18s,
+                box-shadow 0.18s;
+  }
+
+  .cat-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--color-accent);
+    box-shadow: 0 8px 22px rgba(16, 24, 40, 0.12);
+  }
+
+  .cat-card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .cat-card-name {
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.15s;
+  }
+
+  .cat-card:hover .cat-card-name {
+    color: var(--color-accent);
+  }
+
+  .cat-card-count {
+    font-family: 'Caveat', cursive;
+    font-size: 18px;
+    color: var(--color-accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .cat-card-count span {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  }
+
+  .cat-card-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-border) 130%, transparent);
+    overflow: hidden;
+  }
+
+  .cat-card-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--color-accent), var(--color-accent-light));
+  }
+</style>

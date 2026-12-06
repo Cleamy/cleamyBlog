@@ -31,6 +31,7 @@ export async function getStaticPaths() {
 }
 
 const { tag, posts } = Astro.props;
+const PAGE_SIZE = 12;
 ---
 
 <BaseLayout title={`标签: ${tag}`} description={`标签「${tag}」下的所有文章`}>
@@ -47,21 +48,180 @@ const { tag, posts } = Astro.props;
       <p class="text-[var(--color-text-secondary)] font-hand text-xl">共 ${posts.length} 篇便签</p>
     </div>
 
-    <div class="space-y-3 max-w-3xl mx-auto">
+    <div id="postList" class="space-y-3 max-w-3xl mx-auto" data-page-size={PAGE_SIZE}>
       {posts.map((post) => {
         const safeDate = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
-        const formattedDate = format(safeDate, 'yyyy.MM.dd');
+        const formattedDate = format(safeDate, 'yyyy.MM.dd', { locale: zhCN });
         const slug = post.slug.replace(/\//g, '-');
         return (
-          <a href={`/posts/${slug}`} class="paper-card p-4 md:p-5 flex items-center gap-4 group hover:-translate-y-0.5 transition-transform">
-            <span class="font-hand text-accent text-sm md:text-base w-20 md:w-28 shrink-0">${formattedDate}</span>
-            <span class="flex-1 font-medium group-hover:text-accent transition-colors truncate">${post.data.title}</span>
+          <a href={`/posts/${slug}`} class="post-row group">
+            <span class="post-row-date">${formattedDate}</span>
+            <span class="post-row-title">${post.data.title}</span>
             {(post.data.categories || []).slice(0, 1).map((cat) => (
-              <span class="text-[10px] px-2 py-0.5 rounded-sm bg-[var(--color-bg)] border border-dashed border-[var(--color-border)] text-[var(--color-text-secondary)] hidden md:inline">${cat}</span>
+              <span class="post-row-tag">${cat}</span>
             ))}
           </a>
         );
       })}
     </div>
+
+    <div id="pager" class="pager" hidden></div>
   </div>
 </BaseLayout>
+
+<style>
+  .post-row {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--color-border) 160%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 92%, var(--color-text) 8%);
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+    text-decoration: none;
+    color: var(--color-text);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.18s,
+                box-shadow 0.18s;
+  }
+
+  .post-row:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-accent);
+    box-shadow: 0 6px 18px rgba(16, 24, 40, 0.12);
+  }
+
+  .post-row-date {
+    font-family: 'Caveat', cursive;
+    color: var(--color-accent);
+    font-size: 15px;
+    min-width: 6.2rem;
+    flex-shrink: 0;
+    opacity: 1;
+  }
+
+  .post-row-title {
+    flex: 1;
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.15s;
+  }
+
+  .post-row:hover .post-row-title {
+    color: var(--color-accent);
+  }
+
+  .post-row-tag {
+    font-size: 11.5px;
+    color: var(--color-accent);
+    font-family: 'JetBrains Mono', monospace;
+    flex-shrink: 0;
+    opacity: 0.85;
+  }
+
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 1.6rem;
+    flex-wrap: wrap;
+  }
+
+  .pager-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+
+  .pager-btn:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .pager-btn.current {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .pager-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .pager-info {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin: 0 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+
+<script>
+  (function () {
+    var list = document.getElementById('postList');
+    var pager = document.getElementById('pager');
+    if (!list || !pager) return;
+    var rows = Array.prototype.slice.call(list.children);
+    var size = Number(list.dataset.pageSize) || 12;
+    if (rows.length <= size) return;
+
+    var pages = Math.ceil(rows.length / size);
+    var current = 0;
+
+    function render() {
+      rows.forEach(function (row, i) {
+        row.style.display = i >= current * size && i < (current + 1) * size ? '' : 'none';
+      });
+      pager.innerHTML = '';
+      var prev = document.createElement('button');
+      prev.className = 'pager-btn';
+      prev.textContent = '←';
+      prev.disabled = current === 0;
+      prev.addEventListener('click', function () { current--; render(); });
+      pager.appendChild(prev);
+
+      var start = Math.max(0, Math.min(current - 2, pages - 5));
+      for (var p = start; p < Math.min(pages, start + 5); p++) {
+        (function (idx) {
+          var btn = document.createElement('button');
+          btn.className = 'pager-btn' + (idx === current ? ' current' : '');
+          btn.textContent = String(idx + 1);
+          btn.addEventListener('click', function () { current = idx; render(); });
+          pager.appendChild(btn);
+        })(p);
+      }
+
+      var info = document.createElement('span');
+      info.className = 'pager-info';
+      info.textContent = (current + 1) + ' / ' + pages;
+      pager.appendChild(info);
+
+      var next = document.createElement('button');
+      next.className = 'pager-btn';
+      next.textContent = '→';
+      next.disabled = current === pages - 1;
+      next.addEventListener('click', function () { current++; render(); });
+      pager.appendChild(next);
+
+      pager.hidden = false;
+    }
+
+    render();
+  })();
+</script>
