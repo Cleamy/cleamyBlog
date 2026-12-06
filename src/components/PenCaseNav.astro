@@ -37,39 +37,35 @@ const isActive = (href) => {
 };
 ---
 
-<nav
-  id="penCase"
-  class="pen-case"
-  role="navigation"
-  aria-label="笔盒导航"
->
-  <button id="penCollapsed" class="pen-collapsed" aria-label="展开导航" title="导航">
-    <span class="pen-collapsed-icon">✎</span>
-  </button>
+<nav id="penCase" class="pen-case" role="navigation" aria-label="导航">
+  <button id="penToggle" class="pen-toggle" aria-label="展开导航" title="导航">✎</button>
 
-  <div id="penBody" class="pen-body">
-    <div
-      id="penHandle"
-      class="pen-handle"
-      role="button"
-      tabindex="0"
-      aria-label="拖动移动导航条"
-      title="按住拖动，松手吸附到屏幕边缘"
-    >
+  <div id="penBar" class="pen-bar">
+    <div class="pen-handle" id="penHandle" role="button" tabindex="0"
+      aria-label="按住拖动导航条" title="按住拖动，松手吸附到边缘">
       <span></span><span></span><span></span>
     </div>
 
-    <div class="pen-items">
+    <a class="pen-logo" href={`${base}/`}>
+      <div class="pen-logo-mark">C</div>
+      <div class="pen-logo-text">
+        <span class="font-hand text-xl text-accent">Cleamy's</span>
+        <span class="block text-[10px] text-[var(--color-text-secondary)] tracking-widest mt-0.5">NOTES · 便签集</span>
+      </div>
+    </a>
+
+    <div class="pen-links">
       {groups.map((group) => (
         <div class="pen-group">
-          {group.label !== '主组' && <div class="pen-sep" aria-hidden="true"></div>}
+          <div class="pen-group-label">{group.label}</div>
           {group.items.map((item) => (
             <a
               href={item.href}
-              class={isActive(item.href) ? 'pen-item active' : 'pen-item'}
+              class={isActive(item.href) ? 'pen-link active' : 'pen-link'}
               aria-current={isActive(item.href) ? 'page' : undefined}
             >
               <span class="pen-icon" aria-hidden="true">{item.icon}</span>
+              <span class="pen-label">{item.label}</span>
               <span class="pen-tooltip">{item.label}</span>
             </a>
           ))}
@@ -82,174 +78,191 @@ const isActive = (href) => {
 <script>
   (function () {
     const pen = document.getElementById('penCase');
-    const body = document.getElementById('penBody');
+    const bar = document.getElementById('penBar');
     const handle = document.getElementById('penHandle');
-    const collapsed = document.getElementById('penCollapsed');
-    const SAFE = 8;
+    const toggle = document.getElementById('penToggle');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let collapsed = localStorage.getItem('penCollapsed') === '1';
 
-    let collapsedState = localStorage.getItem('penCollapsed') === '1';
-    // 小屏默认收起，避免占屏幕面积（仅当用户未操作过）
-    if (window.innerWidth < 768 && !localStorage.getItem('penEdge') && !localStorage.getItem('penCollapsed')) {
-      collapsedState = true;
+    function apply() {
+      pen.classList.toggle('is-collapsed', collapsed);
+      if (!collapsed && !pen.dataset.edge) pen.classList.add('edge-top');
     }
 
-    function applyCollapsed() {
-      pen.classList.toggle('is-collapsed', collapsedState);
-      pen.setAttribute('aria-hidden', collapsedState ? 'false' : 'false');
+    function setEdge(edge) {
+      pen.dataset.edge = edge || '';
+      pen.classList.remove('edge-top', 'edge-bottom', 'edge-left', 'edge-right');
+      if (edge) pen.classList.add('edge-' + edge);
+      localStorage.setItem('penEdge', edge || '');
+      apply();
     }
 
-    function position() {
-      const saved = localStorage.getItem('penEdge');
-      if (saved) {
-        pen.classList.add(`edge-${saved}`);
-        applyCollapsed();
-        return;
-      }
-      pen.classList.add('edge-top');
-      applyCollapsed();
-    }
+    // 初始位置
+    const saved = localStorage.getItem('penEdge');
+    setEdge(saved || 'top');
 
-    function expand() {
-      collapsedState = false;
+    // 展开 / 收起
+    toggle.addEventListener('click', () => {
+      collapsed = false;
       localStorage.setItem('penCollapsed', '0');
-      applyCollapsed();
-    }
-
-    function toggle() {
-      collapsedState = !collapsedState;
-      localStorage.setItem('penCollapsed', String(collapsedState));
-      applyCollapsed();
-    }
-
-    collapsed.addEventListener('click', expand);
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !collapsedState) toggle();
+      apply();
     });
 
-    // ——— 拖拽（Pointer Events，移动端 touch-action: none） ———
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !collapsed) {
+        collapsed = true;
+        localStorage.setItem('penCollapsed', '1');
+        apply();
+      }
+    });
+
+    // ——— 拖拽：拖动时收成小方块跟手，松手吸附最近边 ———
     let dragging = false;
     let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    let lastX = 0, lastY = 0;
 
     function beginDrag(e) {
       dragging = true;
-      const rect = pen.getBoundingClientRect();
+      const rect = bar.getBoundingClientRect();
       startX = e.clientX; startY = e.clientY;
       startLeft = rect.left; startTop = rect.top;
-      pen.style.transition = 'none';
-      pen.setPointerCapture && pen.setPointerCapture(e.pointerId);
       pen.classList.add('dragging');
+      try { pen.setPointerCapture(e.pointerId); } catch (err) {}
     }
 
     function moveDrag(e) {
       if (!dragging) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      const w = pen.offsetWidth, h = pen.offsetHeight;
-      let left = Math.max(SAFE, Math.min(window.innerWidth - w - SAFE, startLeft + dx));
-      let top = Math.max(SAFE, Math.min(window.innerHeight - h - SAFE, startTop + dy));
+      pen.classList.add('is-collapsed'); // 拖动中跟手小方块
+      const size = 52;
+      const left = Math.max(8, Math.min(window.innerWidth - size - 8, e.clientX - size / 2));
+      const top = Math.max(8, Math.min(window.innerHeight - size - 8, e.clientY - size / 2));
+      lastX = e.clientX; lastY = e.clientY;
       pen.style.left = left + 'px';
       pen.style.top = top + 'px';
       pen.style.right = 'auto';
-      pen.classList.toggle('near-left', left < SAFE + 30);
-      pen.classList.toggle('near-right', left > window.innerWidth - w - SAFE - 30);
-      pen.classList.toggle('near-top', top < SAFE + 30);
-      pen.classList.toggle('near-bottom', top > window.innerHeight - h - SAFE - 30);
+      pen.style.bottom = 'auto';
     }
 
     function endDrag() {
       if (!dragging) return;
       dragging = false;
-      pen.classList.remove('dragging', 'near-left', 'near-right', 'near-top', 'near-bottom');
-
-      const rect = pen.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = Math.min(cx, window.innerWidth - cx);
-      const dy = Math.min(cy, window.innerHeight - cy);
-
-      let edge;
-      if (Math.abs(dx) > 120 && Math.abs(dy) > 120) {
-        // 角落：收起
-        edge = null;
-        collapsedState = true;
-        localStorage.setItem('penCollapsed', '1');
-        pen.classList.remove('edge-top', 'edge-bottom', 'edge-left', 'edge-right');
-        pen.style.left = '';
-        pen.style.top = '';
-        pen.classList.add('edge-corner');
-      } else if (dx < dy) {
-        edge = cx < window.innerWidth / 2 ? 'left' : 'right';
-      } else {
-        edge = cy < window.innerHeight / 2 ? 'top' : 'bottom';
-      }
-
-      if (edge) {
-        pen.classList.remove('edge-top', 'edge-bottom', 'edge-left', 'edge-right', 'edge-corner');
-        pen.classList.add(`edge-${edge}`);
-        localStorage.setItem('penEdge', edge);
-      } else {
-        localStorage.removeItem('penEdge');
-      }
+      pen.classList.remove('dragging');
       pen.style.left = '';
       pen.style.top = '';
       pen.style.right = '';
-      applyCollapsed();
+      pen.style.bottom = '';
+
+      // 用指针位置判断吸附边（收起态 CSS 会固定到角落，不能用 pen rect）
+      const cx = lastX, cy = lastY;
+      const dx = Math.min(cx, window.innerWidth - cx);
+      const dy = Math.min(cy, window.innerHeight - cy);
+
+      if (dx > 140 && dy > 140) {
+        // 角落：收成小图标
+        collapsed = true;
+        localStorage.setItem('penCollapsed', '1');
+        localStorage.removeItem('penEdge');
+        apply();
+      } else if (dx < dy) {
+        setEdge(cx < window.innerWidth / 2 ? 'left' : 'right'); // 竖排
+      } else {
+        setEdge(cy < window.innerHeight / 2 ? 'top' : 'bottom'); // 横排
+      }
     }
 
     handle.addEventListener('pointerdown', beginDrag);
     window.addEventListener('pointermove', moveDrag);
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
-    handle.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
-    });
 
     window.addEventListener('resize', () => {
-      pen.classList.remove('edge-left', 'edge-right', 'edge-top', 'edge-bottom', 'edge-corner');
-      localStorage.removeItem('penEdge');
-      position();
+      if (!pen.dataset.edge) return;
+      setEdge(pen.dataset.edge);
     });
-
-    position();
   })();
 </script>
 
 <style>
   .pen-case {
     position: fixed;
-    top: 0.5rem;
-    left: 50%;
-    transform: translateX(-50%);
+    top: 0;
+    left: 0;
+    right: 0;
     z-index: 40;
-    max-width: calc(100vw - 16px);
   }
 
-  .pen-body {
+  /* ——— 展开态：按吸附边决定横排 / 竖排 ——— */
+  .pen-bar {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.35rem 0.5rem;
+    gap: 1rem;
+    padding: 0.5rem 1rem;
     background: var(--color-surface);
-    border: 1px dashed var(--color-border);
-    border-radius: 999px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-    transition: left 260ms cubic-bezier(0.22, 1, 0.36, 1),
-                top 260ms cubic-bezier(0.22, 1, 0.36, 1),
-                transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-                opacity 260ms ease;
+    border-bottom: 1px dashed var(--color-border);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+    transition: top 260ms cubic-bezier(0.22, 1, 0.36, 1),
+                bottom 260ms cubic-bezier(0.22, 1, 0.36, 1),
+                left 260ms cubic-bezier(0.22, 1, 0.36, 1),
+                right 260ms cubic-bezier(0.22, 1, 0.36, 1),
+                flex-direction 260ms ease;
   }
 
+  /* 顶部：横排（默认） */
+  .pen-case.edge-top .pen-bar {
+    flex-direction: row;
+  }
+
+  /* 底部：横排 */
+  .pen-case.edge-bottom .pen-bar {
+    flex-direction: row;
+    top: auto;
+    bottom: 0;
+    border-bottom: none;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  /* 左侧：竖排（上下堆叠） */
+  .pen-case.edge-left .pen-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: 64px;
+    padding: 0.75rem 0.5rem;
+    border-bottom: none;
+    border-right: 1px dashed var(--color-border);
+    border-radius: 0;
+    overflow-y: auto;
+  }
+
+  /* 右侧：竖排 */
+  .pen-case.edge-right .pen-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: 0;
+    width: 64px;
+    padding: 0.75rem 0.5rem;
+    border-bottom: none;
+    border-left: 1px dashed var(--color-border);
+    border-radius: 0;
+    overflow-y: auto;
+  }
+
+  /* 把手（拖动入口） */
   .pen-handle {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     gap: 2px;
-    width: 22px;
-    height: 34px;
-    border-radius: 8px;
+    width: 20px;
+    height: 32px;
+    border-radius: 6px;
     cursor: grab;
     touch-action: none;
     flex-shrink: 0;
@@ -271,12 +284,44 @@ const isActive = (href) => {
     cursor: grabbing;
   }
 
-  .pen-items {
+  /* logo */
+  .pen-logo {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
-    flex-wrap: wrap;
+    gap: 0.6rem;
+    flex-shrink: 0;
+  }
+
+  .pen-logo-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--color-accent);
+    color: #fff;
+    font-family: 'Caveat', cursive;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
     justify-content: center;
+    transform: rotate(-2deg);
+  }
+
+  .pen-links {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  /* 竖排时链接上下堆叠 */
+  .pen-case.edge-left .pen-links,
+  .pen-case.edge-right .pen-links {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-x: visible;
   }
 
   .pen-group {
@@ -284,35 +329,49 @@ const isActive = (href) => {
     align-items: center;
   }
 
-  .pen-sep {
-    width: 1px;
-    height: 22px;
-    background: var(--color-border);
-    margin: 0 0.25rem;
+  .pen-group-label {
+    display: none;
   }
 
-  .pen-item {
+  .pen-case.edge-left .pen-group,
+  .pen-case.edge-right .pen-group {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .pen-case.edge-left .pen-group:not(:first-child)::before,
+  .pen-case.edge-right .pen-group:not(:first-child)::before {
+    content: '';
+    display: block;
+    width: 24px;
+    height: 1px;
+    background: var(--color-border);
+    margin: 0.35rem 0;
+  }
+
+  .pen-link {
     position: relative;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    text-decoration: none;
+    gap: 0.35rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 8px;
     color: var(--color-text-secondary);
+    text-decoration: none;
+    font-size: 13px;
+    white-space: nowrap;
     transition: background 0.2s, color 0.2s;
   }
 
-  .pen-item:hover {
+  .pen-link:hover {
     background: var(--color-border);
     color: var(--color-text);
   }
 
-  .pen-item.active {
+  .pen-link.active {
     color: var(--color-accent);
-    background: rgba(156, 107, 74, 0.1);
-    box-shadow: inset 0 0 0 2px var(--color-accent);
+    background: rgba(156, 107, 74, 0.08);
+    font-weight: 600;
   }
 
   .pen-icon {
@@ -321,121 +380,69 @@ const isActive = (href) => {
   }
 
   .pen-tooltip {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: var(--color-text);
-    color: var(--color-surface);
-    font-size: 11px;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s;
-    z-index: 1;
-  }
-
-  .pen-item:hover .pen-tooltip {
-    opacity: 1;
-  }
-
-  .pen-collapsed {
     display: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
+  }
+
+  /* 竖排：图标在上文字在下，且去掉 tooltip */
+  .pen-case.edge-left .pen-link,
+  .pen-case.edge-right .pen-link {
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.35rem 0.25rem;
+    font-size: 10px;
+  }
+
+  /* 收起态：跟手小方块 / 角落小图标 */
+  .pen-toggle {
+    display: none;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
     border: 1px dashed var(--color-border);
     background: var(--color-surface);
     color: var(--color-accent);
-    font-size: 18px;
+    font-size: 20px;
     cursor: pointer;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-    transition: transform 0.2s;
+    align-items: center;
+    justify-content: center;
   }
 
-  .pen-collapsed:hover {
-    transform: scale(1.06);
+  .pen-toggle:hover {
+    transform: scale(1.05);
   }
 
-  .pen-case.is-collapsed .pen-body {
+  .pen-case.is-collapsed .pen-bar {
     display: none;
   }
 
-  .pen-case.is-collapsed .pen-collapsed {
-    display: block;
+  .pen-case.is-collapsed .pen-toggle {
+    display: flex;
   }
 
   .pen-case.is-collapsed {
-    top: auto;
-  }
-
-  /* 吸附定位 */
-  .pen-case.edge-top {
-    top: 0.75rem;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-
-  .pen-case.edge-bottom {
-    top: auto;
-    bottom: 1rem;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-
-  .pen-case.edge-left {
-    left: 0.5rem;
-    top: 0.5rem;
-    transform: none;
-  }
-
-  .pen-case.edge-right {
-    right: 0.5rem;
     left: auto;
-    top: 0.5rem;
-    transform: none;
-  }
-
-  .pen-case.is-collapsed.edge-corner {
+    right: 1rem;
     bottom: 1rem;
     top: auto;
-    left: 1rem;
-    right: auto;
-    transform: none;
   }
 
   .pen-case.dragging {
     transition: none;
-    transform: none;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
-    border-color: var(--color-accent);
   }
 
-  .pen-case.near-left::before,
-  .pen-case.near-right::before,
-  .pen-case.near-top::before,
-  .pen-case.near-bottom::before {
-    content: '';
-    position: fixed;
-    z-index: 39;
-    background: var(--color-accent);
-    opacity: 0.35;
-    pointer-events: none;
-  }
-
-  .pen-case.near-left::before { left: 0; top: 0; bottom: 0; width: 3px; }
-  .pen-case.near-right::before { right: 0; top: 0; bottom: 0; width: 3px; }
-  .pen-case.near-top::before { top: 0; left: 0; right: 0; height: 3px; }
-  .pen-case.near-bottom::before { bottom: 0; left: 0; right: 0; height: 3px; }
-
-  /* 小屏：默认收起 */
   @media (max-width: 767px) {
-    .pen-case:not(.is-collapsed) .pen-body {
-      flex-wrap: wrap;
-      border-radius: var(--radius-card-lg);
-      max-width: calc(100vw - 24px);
+    .pen-logo-text {
+      display: none;
+    }
+
+    .pen-bar {
+      padding: 0.4rem 0.6rem;
+    }
+
+    .pen-link {
+      padding: 0.3rem 0.5rem;
+      font-size: 12px;
     }
   }
 
@@ -446,9 +453,8 @@ const isActive = (href) => {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pen-body,
-    .pen-item,
-    .pen-collapsed {
+    .pen-bar,
+    .pen-toggle {
       transition: none !important;
     }
   }
