@@ -128,12 +128,6 @@ const isActive = (href) => {
       if (e.key === 'Escape' && !collapsedState) toggle();
     });
 
-    // 点空白处收起（仅在展开时）
-    document.addEventListener('click', (e) => {
-      if (collapsedState) return;
-      if (!pen.contains(e.target)) toggle();
-    });
-
     // ——— 拖拽（Pointer Events，移动端 touch-action: none） ———
     let dragging = false;
     let startX = 0, startY = 0, startLeft = 0, startTop = 0;
@@ -328,7 +322,7 @@ const isActive = (href) => {
 
   .pen-tooltip {
     position: absolute;
-    bottom: calc(100% + 6px);
+    top: calc(100% + 6px);
     left: 50%;
     transform: translateX(-50%);
     padding: 2px 8px;
@@ -340,6 +334,7 @@ const isActive = (href) => {
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.15s;
+    z-index: 1;
   }
 
   .pen-item:hover .pen-tooltip {
