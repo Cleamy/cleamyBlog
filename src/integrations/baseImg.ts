@@ -17,14 +17,16 @@ export default function baseImg() {
         const dist = fileURLToPath(dir);
         const rewrite = (file) => {
           const text = fs.readFileSync(file, 'utf8');
-          const next = text.split('src="/img/').join(`src="${base}/img/`);
+          const next = text
+            .split('src="/img/').join(`src="${base}/img/`)
+            .replace(/url\((["']?)__BASE__\//g, `url($1${base}/`);
           if (next !== text) fs.writeFileSync(file, next);
         };
         const walk = (d) => {
           for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
             const full = path.join(d, entry.name);
             if (entry.isDirectory()) walk(full);
-            else if (entry.name.endsWith('.html')) rewrite(full);
+            else if (entry.name.endsWith('.html') || entry.name.endsWith('.css')) rewrite(full);
           }
         };
         walk(dist);

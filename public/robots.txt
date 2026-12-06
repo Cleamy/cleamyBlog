@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://cleamy.github.io/cleamyBlog/sitemap-index.xml

@@ -1,10 +1,10 @@
 ---
-import Navbar from '../components/Navbar.astro';
+import PenCaseNav from '../components/PenCaseNav.astro';
 import Footer from '../components/Footer.astro';
 import BackToTop from '../components/BackToTop.astro';
 import '../styles/global.css';
 
-const { title, description, inArticle } = Astro.props;
+const { title, description, inArticle, canonical, jsonLd } = Astro.props;
 ---
 
 <!DOCTYPE html>
@@ -17,6 +17,10 @@ const { title, description, inArticle } = Astro.props;
     {title && <title>{title} | Cleamy's Notes</title>}
     {!title && <title>Cleamy's Notes · 便签集</title>}
     {description && <meta name="description" content={description} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {jsonLd && (
+      <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    )}
     <meta name="author" content="Cleamy" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -36,8 +40,8 @@ const { title, description, inArticle } = Astro.props;
   </head>
   <body class="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
     <div class="relative z-10">
-      <Navbar />
-      <main class="pt-20 relative">
+      <PenCaseNav />
+      <main class="pt-16 md:pt-20 relative">
         <slot />
       </main>
       <Footer />
