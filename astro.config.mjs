@@ -4,6 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import tailwind from '@astrojs/tailwind';
 import searchIndex from './src/integrations/searchIndex';
 import baseImg from './src/integrations/baseImg';
+import vocabIndex from './src/integrations/vocabIndex';
 
 export default defineConfig({
   site: 'https://blog.aiustar.com',
@@ -16,6 +17,7 @@ export default defineConfig({
     }),
     baseImg(),
     searchIndex(),
+    vocabIndex(),
   ],
   markdown: {
     remarkPlugins: [],

@@ -1,0 +1,406 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const base = import.meta.env.BASE_URL;
+const title = '学习看板';
+const description = '单词学习进度：已掌握、生词本、今日待复习、连续打卡与最近 7 天记录。';
+---
+
+<BaseLayout title={title} description={description}>
+  <script is:inline src={`${base}js/vocab-store.js`} defer></script>
+  <div class="container-page py-12">
+    <div class="note-page">
+      <h1 class="font-hand text-3xl md:text-4xl text-accent mb-2">学习看板</h1>
+      <p class="text-sm text-[var(--color-text-secondary)] mb-8">
+        数据只存在你的浏览器 localStorage 里，换设备或清缓存就会清零。
+      </p>
+
+      <div data-stats-root data-json={`${base}js/vocab-index.json`}>
+        <div class="stats-grid" data-tiles>
+          <div class="stat-tile"><span class="stat-num" data-stat="mastered">0</span><span class="stat-label">已掌握</span></div>
+          <div class="stat-tile"><span class="stat-num" data-stat="review">0</span><span class="stat-label">生词本</span></div>
+          <div class="stat-tile"><span class="stat-num" data-stat="due">0</span><span class="stat-label">今日待复习</span></div>
+          <div class="stat-tile"><span class="stat-num" data-stat="streak">0</span><span class="stat-label">连续打卡（天）</span></div>
+          <div class="stat-tile"><span class="stat-num" data-stat="today">0</span><span class="stat-label">今日学习次数</span></div>
+        </div>
+
+        <section class="stats-section">
+          <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+            <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>最近 7 天
+          </h2>
+          <div class="stats-bars" data-bars></div>
+        </section>
+
+        <section class="stats-section">
+          <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+            <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>各篇进度
+          </h2>
+          <div class="stats-posts" data-posts></div>
+          <p class="text-sm text-[var(--color-text-secondary)]" data-posts-empty hidden>
+            还没有任何进度。去文章里点「掌握」或「☆ 生词」开始吧。
+          </p>
+        </section>
+
+        <section class="stats-section">
+          <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+            <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>数据
+          </h2>
+          <div class="flex flex-wrap gap-3">
+            <a class="tool-btn" href={`${base}/review/`}>去复习</a>
+            <button type="button" class="tool-btn" data-export="review">导出生词 CSV</button>
+            <button type="button" class="tool-btn" data-export="mastered">导出已掌握 CSV</button>
+            <button type="button" class="tool-btn danger" data-clear>清空全部数据</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      function init() {
+        var root = document.querySelector('[data-stats-root]');
+        var store = window.VocabStore;
+        if (!root || !store) return;
+
+        var BASE = (document.documentElement.dataset.base || '/').replace(/\/$/, '');
+        var index = [];
+        var bySlugWord = {};
+        var byWord = {};
+
+        function entryOf(slug, word) {
+          return bySlugWord[slug + '\u0000' + word] || byWord[word] || null;
+        }
+
+        function setStat(name, value) {
+          var node = root.querySelector('[data-stat="' + name + '"]');
+          if (node) node.textContent = String(value);
+        }
+
+        function csv(rows) {
+          return '\uFEFF' + ['word,meaning,post,slug'].concat(
+            rows.map(function (r) {
+              return [r.w, r.m, r.t, r.s].map(function (v) {
+                return '"' + String(v || '').replace(/"/g, '""') + '"';
+              }).join(',');
+            })
+          ).join('\n');
+        }
+
+        function download(name, text) {
+          var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        }
+
+        function rowsOf(kind) {
+          var out = [];
+          var source = kind === 'review' ? store.allReview() : store.allMastered();
+          source.forEach(function (group) {
+            var words = kind === 'review' ? Object.keys(group.map) : group.words;
+            words.forEach(function (w) {
+              var e = entryOf(group.slug, w);
+              out.push({ w: w, m: e ? e.m : '', t: e ? e.t : '', s: group.slug });
+            });
+          });
+          return out;
+        }
+
+        function render() {
+          var masteredGroups = store.allMastered();
+          var reviewGroups = store.allReview();
+          var masteredTotal = masteredGroups.reduce(function (n, g) { return n + g.words.length; }, 0);
+          var reviewTotal = reviewGroups.reduce(function (n, g) { return n + Object.keys(g.map).length; }, 0);
+          var due = store.dueList().length;
+          var streak = store.getStreak();
+          var today = store.getLog(new Date().getFullYear() + '-' +
+            ('0' + (new Date().getMonth() + 1)).slice(-2) + '-' +
+            ('0' + new Date().getDate()).slice(-2));
+
+          setStat('mastered', masteredTotal);
+          setStat('review', reviewTotal);
+          setStat('due', due);
+          setStat('streak', streak.days || 0);
+          setStat('today', today);
+
+          // ——— 7 天柱状图 ———
+          var bars = root.querySelector('[data-bars]');
+          bars.textContent = '';
+          var logs = store.recentLogs(7);
+          var max = Math.max.apply(null, logs.map(function (d) { return d.count; })) || 1;
+          logs.forEach(function (d) {
+            var col = document.createElement('div');
+            col.className = 'stats-bar-col';
+            var val = document.createElement('span');
+            val.className = 'stats-bar-val';
+            val.textContent = d.count ? String(d.count) : '';
+            var bar = document.createElement('span');
+            bar.className = 'stats-bar';
+            bar.style.height = Math.max(4, Math.round((d.count / max) * 100)) + '%';
+            if (!d.count) bar.classList.add('empty');
+            var label = document.createElement('span');
+            label.className = 'stats-bar-label';
+            label.textContent = d.date.slice(5);
+            col.appendChild(val);
+            col.appendChild(bar);
+            col.appendChild(label);
+            bars.appendChild(col);
+          });
+
+          // ——— 各篇进度 ———
+          var totals = {};
+          index.forEach(function (e) { totals[e.s] = (totals[e.s] || 0) + 1; });
+
+          var slugs = {};
+          masteredGroups.forEach(function (g) { slugs[g.slug] = true; });
+          reviewGroups.forEach(function (g) { slugs[g.slug] = true; });
+
+          var list = root.querySelector('[data-posts]');
+          var empty = root.querySelector('[data-posts-empty]');
+          list.textContent = '';
+          var names = Object.keys(slugs);
+          empty.hidden = names.length > 0;
+
+          names.sort(function (a, b) {
+            var la = store.getMastered(a).length + Object.keys(store.getReview(a)).length;
+            var lb = store.getMastered(b).length + Object.keys(store.getReview(b)).length;
+            return lb - la;
+          }).forEach(function (slug) {
+            var mastered = store.getMastered(slug).length;
+            var review = Object.keys(store.getReview(slug)).length;
+            var total = totals[slug] || mastered + review;
+            var entry = index.filter(function (e) { return e.s === slug; })[0];
+
+            var row = document.createElement('div');
+            row.className = 'stats-post';
+
+            var head = document.createElement('div');
+            head.className = 'stats-post-head';
+
+            var link = document.createElement('a');
+            link.href = BASE + '/posts/' + slug + '/';
+            link.textContent = (entry && entry.t) || slug;
+            link.className = 'stats-post-title';
+
+            var meta = document.createElement('span');
+            meta.className = 'stats-post-meta';
+            meta.textContent = '已掌握 ' + mastered + (review ? ' · 生词 ' + review : '') + ' / ' + total;
+
+            head.appendChild(link);
+            head.appendChild(meta);
+
+            var track = document.createElement('div');
+            track.className = 'stats-track';
+            var fill = document.createElement('span');
+            fill.className = 'stats-fill';
+            fill.style.width = total ? Math.round((mastered / total) * 100) + '%' : '0%';
+            track.appendChild(fill);
+
+            var drill = document.createElement('a');
+            drill.className = 'tool-btn stats-drill';
+            drill.href = BASE + '/review/?post=' + encodeURIComponent(slug);
+            drill.textContent = '卡片复习';
+
+            row.appendChild(head);
+            row.appendChild(track);
+            row.appendChild(drill);
+            list.appendChild(row);
+          });
+        }
+
+        Array.prototype.forEach.call(root.querySelectorAll('[data-export]'), function (btn) {
+          btn.addEventListener('click', function () {
+            var kind = btn.dataset.export;
+            var rows = rowsOf(kind);
+            if (!rows.length) {
+              btn.textContent = '没有可导出的数据';
+              setTimeout(function () {
+                btn.textContent = kind === 'review' ? '导出生词 CSV' : '导出已掌握 CSV';
+              }, 1600);
+              return;
+            }
+            download(kind === 'review' ? 'vocab-review.csv' : 'vocab-mastered.csv', csv(rows));
+          });
+        });
+
+        var clearBtn = root.querySelector('[data-clear]');
+        clearBtn.addEventListener('click', function () {
+          if (!window.confirm('清空所有单词学习记录？此操作不可恢复。')) return;
+          store.clearAll();
+          render();
+        });
+
+        fetch(root.dataset.json)
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            index = Array.isArray(data) ? data : [];
+            index.forEach(function (e) {
+              bySlugWord[e.s + '\u0000' + e.w] = e;
+              if (!byWord[e.w]) byWord[e.w] = e;
+            });
+            render();
+          })
+          .catch(render);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .note-page {
+    max-width: var(--content-width);
+    margin-inline: auto;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .stat-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 1rem 0.75rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+  }
+
+  .stat-num {
+    font-family: 'Caveat', cursive;
+    font-size: 2.25rem;
+    line-height: 1;
+    color: var(--color-accent);
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  .stats-section {
+    margin-top: 2.5rem;
+  }
+
+  .stats-bars {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: end;
+    height: 140px;
+    padding: 1rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+  }
+
+  .stats-bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    gap: 0.25rem;
+  }
+
+  .stats-bar {
+    display: block;
+    width: 100%;
+    max-width: 26px;
+    background: var(--color-accent);
+    border-radius: 4px 4px 0 0;
+  }
+
+  .stats-bar.empty {
+    background: var(--color-border);
+  }
+
+  .stats-bar-val {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    min-height: 14px;
+  }
+
+  .stats-bar-label {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+  }
+
+  .stats-posts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .stats-post {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'head drill' 'track drill';
+    gap: 0.4rem 0.75rem;
+    align-items: center;
+    padding: 0.9rem 1rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+  }
+
+  .stats-post-head {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .stats-post-title {
+    color: var(--color-text);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .stats-post-title:hover {
+    color: var(--color-accent);
+  }
+
+  .stats-post-meta {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  .stats-track {
+    grid-area: track;
+    height: 6px;
+    background: var(--color-border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .stats-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-accent);
+  }
+
+  .stats-drill {
+    grid-area: drill;
+  }
+
+  .tool-btn.danger:hover {
+    border-color: #c0564a;
+    color: #c0564a;
+  }
+</style>

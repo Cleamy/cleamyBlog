@@ -1,184 +1,308 @@
 ---
-// 单词表增强：给「word / meaning / action / audio」四列表格补上发音与掌握标记。
-// 纯前端实现，进度存 localStorage，不改动任何 markdown 源文件。
+// 单词表增强：给「word / meaning / action / audio」四列表格补上发音、掌握标记、
+// 生词本、听写自测与导出。纯前端实现，进度存 localStorage，不改动任何 markdown。
+const { slug = '' } = Astro.props;
+const base = import.meta.env.BASE_URL;
 ---
+
+<script is:inline src={`${base}js/vocab-store.js`} defer></script>
+<div data-vocab-enhance data-slug={slug} hidden></div>
 
 <script is:inline>
   (function () {
-    var TTS_OK = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
-    var STORE_KEY = 'vocab:' + location.pathname;
+    function init() {
+      var root = document.querySelector('[data-vocab-enhance]');
+      var store = window.VocabStore;
+      if (!root || !store) return;
 
-    function loadMastered() {
-      try {
-        var raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
-        return Array.isArray(raw) ? raw : [];
-      } catch (e) {
-        return [];
+      var SLUG = root.dataset.slug || '';
+      var TTS_OK = typeof window.speechSynthesis !== 'undefined' &&
+        typeof window.SpeechSynthesisUtterance !== 'undefined';
+
+      // 旧版按 pathname 存的进度迁移过来
+      store.migrate(location.pathname, SLUG);
+
+      function speak(word) {
+        if (!TTS_OK) return;
+        try {
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(word);
+          u.lang = 'en-US';
+          u.rate = 0.9;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
       }
-    }
 
-    function saveMastered(list) {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) {}
-    }
+      function cellText(row, i) {
+        var cell = row.children[i];
+        return cell ? cell.textContent.trim() : '';
+      }
 
-    function speak(word) {
-      if (!TTS_OK) return;
-      try {
-        window.speechSynthesis.cancel();
-        var u = new SpeechSynthesisUtterance(word);
-        u.lang = 'en-US';
-        u.rate = 0.9;
-        window.speechSynthesis.speak(u);
-      } catch (e) {}
-    }
+      var tables = Array.prototype.slice
+        .call(document.querySelectorAll('.prose-blog table'))
+        .filter(function (table) {
+          var head = table.querySelector('thead tr') || table.querySelector('tr');
+          if (!head) return false;
+          var names = Array.prototype.map.call(head.children, function (th) {
+            return th.textContent.trim().toLowerCase();
+          });
+          return names.indexOf('word') !== -1 && names.indexOf('meaning') !== -1;
+        });
 
-    function cellText(row, i) {
-      var cell = row.children[i];
-      return cell ? cell.textContent.trim() : '';
-    }
+      if (!tables.length) return;
 
-    function findVocabTables() {
-      var tables = Array.prototype.slice.call(document.querySelectorAll('.prose-blog table'));
-      return tables.filter(function (table) {
+      tables.forEach(function (table) {
         var head = table.querySelector('thead tr') || table.querySelector('tr');
-        if (!head) return false;
         var names = Array.prototype.map.call(head.children, function (th) {
           return th.textContent.trim().toLowerCase();
         });
-        return names.indexOf('word') !== -1 && names.indexOf('meaning') !== -1;
+        var wordIdx = names.indexOf('word');
+        var meaningIdx = names.indexOf('meaning');
+        var actionIdx = names.indexOf('action');
+        // 个别文章表头写成了 audiol 之类的前缀匹配即可
+        var audioIdx = -1;
+        for (var a = 0; a < names.length; a++) {
+          if (names[a].indexOf('audio') === 0) { audioIdx = a; break; }
+        }
+
+        table.classList.add('vocab-table');
+
+        var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr'));
+        if (!rows.length) return;
+
+        var words = [];
+        var rowsByWord = {};
+        var dictation = { on: false, right: 0, wrong: 0 };
+
+        function refreshRow(word) {
+          var row = rowsByWord[word];
+          if (!row) return;
+          var mastered = store.isMastered(SLUG, word);
+          var inReview = !!store.getReview(SLUG)[word];
+          row.classList.toggle('is-mastered', mastered);
+          row.classList.toggle('is-review', inReview);
+          var check = row.querySelector('.vocab-check');
+          if (check) {
+            check.setAttribute('aria-pressed', mastered ? 'true' : 'false');
+            check.textContent = mastered ? '✓ 已掌握' : '掌握';
+          }
+          var star = row.querySelector('.vocab-star');
+          if (star) {
+            star.setAttribute('aria-pressed', inReview ? 'true' : 'false');
+            star.textContent = inReview ? '★ 生词' : '☆ 生词';
+          }
+        }
+
+        function updateProgress() {
+          var done = words.filter(function (w) { return store.isMastered(SLUG, w); }).length;
+          var review = words.filter(function (w) { return !!store.getReview(SLUG)[w]; }).length;
+          progress.textContent = '已掌握 ' + done + ' / ' + words.length +
+            (review ? ' · 生词 ' + review : '');
+        }
+
+        rows.forEach(function (row) {
+          var word = cellText(row, wordIdx);
+          if (!word) return;
+          words.push(word);
+          rowsByWord[word] = row;
+
+          var wordCell = row.children[wordIdx];
+          var meaningCell = row.children[meaningIdx];
+          if (meaningCell) {
+            meaningCell.classList.add('vocab-meaning');
+            meaningCell.addEventListener('click', function () {
+              meaningCell.classList.toggle('revealed');
+            });
+          }
+
+          if (actionIdx !== -1 && row.children[actionIdx]) {
+            var actionCell = row.children[actionIdx];
+            actionCell.textContent = '';
+
+            var check = document.createElement('button');
+            check.type = 'button';
+            check.className = 'vocab-check';
+            check.title = '标记为已掌握';
+            check.addEventListener('click', function () {
+              store.toggleMastered(SLUG, word);
+              refreshRow(word);
+              updateProgress();
+            });
+
+            var star = document.createElement('button');
+            star.type = 'button';
+            star.className = 'vocab-star';
+            star.title = '加入生词本，按间隔重复复习';
+            star.addEventListener('click', function () {
+              store.toggleReview(SLUG, word);
+              refreshRow(word);
+              updateProgress();
+            });
+
+            actionCell.appendChild(check);
+            actionCell.appendChild(star);
+          }
+
+          if (TTS_OK && audioIdx !== -1 && row.children[audioIdx]) {
+            var audioCell = row.children[audioIdx];
+            audioCell.textContent = '';
+            var play = document.createElement('button');
+            play.type = 'button';
+            play.className = 'vocab-audio';
+            play.title = '朗读 ' + word;
+            play.setAttribute('aria-label', '朗读 ' + word);
+            play.textContent = '🔊';
+            play.addEventListener('click', function () { speak(word); });
+            audioCell.appendChild(play);
+          }
+
+          refreshRow(word);
+        });
+
+        // ——— 工具条 ———
+        var toolbar = document.createElement('div');
+        toolbar.className = 'vocab-toolbar';
+
+        var progress = document.createElement('span');
+        progress.className = 'vocab-progress';
+
+        var quizBtn = document.createElement('button');
+        quizBtn.type = 'button';
+        quizBtn.className = 'tool-btn';
+        quizBtn.textContent = '隐藏释义自测';
+
+        var dictBtn = document.createElement('button');
+        dictBtn.type = 'button';
+        dictBtn.className = 'tool-btn';
+        dictBtn.textContent = '听写模式';
+
+        var cardLink = document.createElement('a');
+        cardLink.className = 'tool-btn';
+        cardLink.href = (document.documentElement.dataset.base || '/').replace(/\/$/, '') +
+          '/review/?post=' + encodeURIComponent(SLUG);
+        cardLink.textContent = '卡片复习';
+
+        var exportBtn = document.createElement('button');
+        exportBtn.type = 'button';
+        exportBtn.className = 'tool-btn';
+        exportBtn.textContent = '导出 CSV';
+
+        var resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'tool-btn';
+        resetBtn.textContent = '重置本篇进度';
+
+        quizBtn.addEventListener('click', function () {
+          var on = table.classList.toggle('vocab-quiz');
+          quizBtn.textContent = on ? '显示释义' : '隐藏释义自测';
+          if (!on) {
+            Array.prototype.forEach.call(table.querySelectorAll('.vocab-meaning.revealed'), function (c) {
+              c.classList.remove('revealed');
+            });
+          }
+        });
+
+        // ——— 听写：看释义 + 听发音，拼写单词 ———
+        function setDictation(on) {
+          dictation.on = on;
+          dictation.right = 0;
+          dictation.wrong = 0;
+          table.classList.toggle('vocab-dictation', on);
+          dictBtn.textContent = on ? '退出听写' : '听写模式';
+
+          words.forEach(function (word) {
+            var row = rowsByWord[word];
+            var cell = row.children[wordIdx];
+            if (on) {
+              var input = document.createElement('input');
+              input.type = 'text';
+              input.className = 'vocab-dictation-input';
+              input.placeholder = '拼写…';
+              input.autocomplete = 'off';
+              input.spellcheck = false;
+              input.setAttribute('aria-label', '拼写 ' + word);
+              input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { check(); input.blur(); }
+              });
+              input.addEventListener('blur', check);
+              function check() {
+                var val = input.value.trim().toLowerCase();
+                if (!val) { input.classList.remove('right', 'wrong'); return; }
+                var ok = val === word.toLowerCase();
+                input.classList.toggle('right', ok);
+                input.classList.toggle('wrong', !ok);
+                if (ok && !input.dataset.done) {
+                  input.dataset.done = '1';
+                  dictation.right++;
+                  store.log();
+                }
+                updateDictationScore();
+              }
+              cell.textContent = '';
+              cell.appendChild(input);
+            } else {
+              cell.textContent = word;
+            }
+          });
+          updateDictationScore();
+        }
+
+        function updateDictationScore() {
+          if (!dictation.on) return;
+          progress.textContent = '听写正确 ' + dictation.right + ' / ' + words.length;
+        }
+
+        dictBtn.addEventListener('click', function () {
+          setDictation(!dictation.on);
+          if (!dictation.on) updateProgress();
+        });
+
+        exportBtn.addEventListener('click', function () {
+          var review = store.getReview(SLUG);
+          var lines = ['word,meaning,status'];
+          words.forEach(function (word) {
+            var row = rowsByWord[word];
+            var meaning = row.children[meaningIdx] ? row.children[meaningIdx].textContent.trim() : '';
+            var status = store.isMastered(SLUG, word) ? 'mastered' : (review[word] ? 'review' : '');
+            lines.push(
+              '"' + word.replace(/"/g, '""') + '","' +
+              meaning.replace(/"/g, '""').replace(/\s+/g, ' ') + '",' + status
+            );
+          });
+          var blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = (SLUG || 'vocab') + '.csv';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        });
+
+        resetBtn.addEventListener('click', function () {
+          store.setMastered(SLUG, []);
+          store.setReview(SLUG, {});
+          words.forEach(refreshRow);
+          updateProgress();
+        });
+
+        toolbar.appendChild(progress);
+        toolbar.appendChild(quizBtn);
+        toolbar.appendChild(dictBtn);
+        toolbar.appendChild(cardLink);
+        toolbar.appendChild(exportBtn);
+        toolbar.appendChild(resetBtn);
+        table.parentNode.insertBefore(toolbar, table);
+        updateProgress();
       });
     }
 
-    var mastered = loadMastered();
-    var masteredSet = Object.create(null);
-    mastered.forEach(function (w) { masteredSet[w] = true; });
-
-    var tables = findVocabTables();
-    if (!tables.length) return;
-
-    tables.forEach(function (table) {
-      var head = table.querySelector('thead tr') || table.querySelector('tr');
-      var names = Array.prototype.map.call(head.children, function (th) {
-        return th.textContent.trim().toLowerCase();
-      });
-      var wordIdx = names.indexOf('word');
-      var meaningIdx = names.indexOf('meaning');
-      var actionIdx = names.indexOf('action');
-      var audioIdx = names.indexOf('audio');
-
-      table.classList.add('vocab-table');
-
-      var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr'));
-      if (!rows.length) return;
-
-      var words = [];
-
-      rows.forEach(function (row) {
-        var word = cellText(row, wordIdx);
-        if (!word) return;
-        words.push(word);
-
-        var meaningCell = row.children[meaningIdx];
-        if (meaningCell) {
-          meaningCell.classList.add('vocab-meaning');
-          meaningCell.addEventListener('click', function () {
-            meaningCell.classList.toggle('revealed');
-          });
-        }
-
-        if (actionIdx !== -1 && row.children[actionIdx]) {
-          var actionCell = row.children[actionIdx];
-          var check = document.createElement('button');
-          check.type = 'button';
-          check.className = 'vocab-check';
-          check.setAttribute('aria-pressed', masteredSet[word] ? 'true' : 'false');
-          check.title = '标记为已掌握';
-          check.textContent = masteredSet[word] ? '✓ 已掌握' : '标记';
-          check.addEventListener('click', function () {
-            var on = !masteredSet[word];
-            if (on) {
-              masteredSet[word] = true;
-              mastered.push(word);
-            } else {
-              delete masteredSet[word];
-              mastered = mastered.filter(function (w) { return w !== word; });
-            }
-            saveMastered(mastered);
-            check.setAttribute('aria-pressed', on ? 'true' : 'false');
-            check.textContent = on ? '✓ 已掌握' : '标记';
-            row.classList.toggle('is-mastered', on);
-            updateProgress();
-          });
-          actionCell.textContent = '';
-          actionCell.appendChild(check);
-          row.classList.toggle('is-mastered', !!masteredSet[word]);
-        }
-
-        if (TTS_OK && audioIdx !== -1 && row.children[audioIdx]) {
-          var audioCell = row.children[audioIdx];
-          var play = document.createElement('button');
-          play.type = 'button';
-          play.className = 'vocab-audio';
-          play.title = '朗读 ' + word;
-          play.setAttribute('aria-label', '朗读 ' + word);
-          play.textContent = '🔊';
-          play.addEventListener('click', function () { speak(word); });
-          audioCell.textContent = '';
-          audioCell.appendChild(play);
-        }
-      });
-
-      var toolbar = document.createElement('div');
-      toolbar.className = 'vocab-toolbar';
-
-      var progress = document.createElement('span');
-      progress.className = 'vocab-progress';
-
-      var quizBtn = document.createElement('button');
-      quizBtn.type = 'button';
-      quizBtn.className = 'tool-btn';
-      quizBtn.textContent = '隐藏释义自测';
-
-      var resetBtn = document.createElement('button');
-      resetBtn.type = 'button';
-      resetBtn.className = 'tool-btn';
-      resetBtn.textContent = '重置本篇进度';
-
-      function updateProgress() {
-        var done = words.filter(function (w) { return masteredSet[w]; }).length;
-        progress.textContent = '已掌握 ' + done + ' / ' + words.length;
-      }
-
-      quizBtn.addEventListener('click', function () {
-        var on = table.classList.toggle('vocab-quiz');
-        quizBtn.textContent = on ? '显示释义' : '隐藏释义自测';
-        if (!on) {
-          Array.prototype.forEach.call(table.querySelectorAll('.vocab-meaning.revealed'), function (c) {
-            c.classList.remove('revealed');
-          });
-        }
-      });
-
-      resetBtn.addEventListener('click', function () {
-        words.forEach(function (w) { delete masteredSet[w]; });
-        mastered = mastered.filter(function (w) { return words.indexOf(w) === -1; });
-        saveMastered(mastered);
-        Array.prototype.forEach.call(table.querySelectorAll('tr.is-mastered'), function (r) {
-          r.classList.remove('is-mastered');
-        });
-        Array.prototype.forEach.call(table.querySelectorAll('.vocab-check'), function (b) {
-          b.setAttribute('aria-pressed', 'false');
-          b.textContent = '标记';
-        });
-        updateProgress();
-      });
-
-      toolbar.appendChild(progress);
-      toolbar.appendChild(quizBtn);
-      toolbar.appendChild(resetBtn);
-      table.parentNode.insertBefore(toolbar, table);
-      updateProgress();
-    });
+    // vocab-store.js 是 defer 脚本，DOMContentLoaded 时一定已就绪
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   })();
 </script>
 
@@ -197,7 +321,12 @@
     margin-right: auto;
   }
 
+  .vocab-toolbar .tool-btn {
+    text-decoration: none;
+  }
+
   .vocab-check,
+  .vocab-star,
   .vocab-audio {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-card);
@@ -211,7 +340,12 @@
     transition: border-color 0.2s, color 0.2s, background 0.2s;
   }
 
+  .vocab-star {
+    margin-left: 0.3rem;
+  }
+
   .vocab-check:hover,
+  .vocab-star:hover,
   .vocab-audio:hover {
     border-color: var(--color-accent);
     color: var(--color-accent);
@@ -223,12 +357,22 @@
     color: #fff;
   }
 
+  .vocab-star[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
   .vocab-table tr.is-mastered td {
     opacity: 0.55;
   }
 
   .vocab-table tr.is-mastered td:first-child {
     text-decoration: line-through;
+  }
+
+  .vocab-table tr.is-review td:first-child {
+    color: var(--color-accent);
   }
 
   .vocab-table.vocab-quiz .vocab-meaning {
@@ -240,5 +384,26 @@
   .vocab-table.vocab-quiz .vocab-meaning.revealed {
     filter: none;
     user-select: auto;
+  }
+
+  .vocab-dictation-input {
+    width: 100%;
+    min-width: 110px;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: 14px;
+  }
+
+  .vocab-dictation-input.right {
+    border-color: #4a8f5b;
+    color: #4a8f5b;
+  }
+
+  .vocab-dictation-input.wrong {
+    border-color: #c0564a;
+    color: #c0564a;
   }
 </style>

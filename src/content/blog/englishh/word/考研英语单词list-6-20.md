@@ -10,7 +10,7 @@ categories:
   - 英语学习
 ---
 
-| word | meaning                  | action | audiol |
+| word | meaning                  | action | audio |
 | ---- | ------------------------ | ------ | ------ |
 | leg  | n 腿部、腿脚、支柱       |        |        |
 | lid  | n 盖子                   |        |        |

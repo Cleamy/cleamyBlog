@@ -390,11 +390,10 @@ const SUB_DATA: Record<string, any[]> = {
     }
 
     function runCmd(cmd) {
-      var overlay = document.getElementById('searchOverlay');
       if (cmd === 'search') {
-        overlay.hidden = false;
-        overlay.classList.add('open');
-        setTimeout(function () { var i = document.getElementById('searchInput'); i && i.focus(); }, 40);
+        // 交给 SearchPopup 的触发按钮，保证索引加载与历史记录正常
+        var t = document.getElementById('searchTrigger');
+        if (t) t.click();
       } else if (cmd === 'theme') {
         apply('depth', stateOf('depth') === 'dark' ? 'light' : 'dark');
       } else if (cmd === 'accent') {
@@ -489,27 +488,10 @@ const SUB_DATA: Record<string, any[]> = {
       if (!e.target.closest('.mb-item') && !e.target.closest('.mb-sub')) closeAll();
     });
 
-    /* 搜索触发 */
-    var trigger = document.getElementById('searchTrigger');
-    var overlay = document.getElementById('searchOverlay');
-    trigger.addEventListener('click', function () {
-      overlay.hidden = false;
-      overlay.classList.add('open');
-      setTimeout(function () { var i = document.getElementById('searchInput'); i && i.focus(); }, 40);
-    });
-
+    /* 搜索浮层（#searchOverlay）由 SearchPopup 渲染并负责打开/关闭/⌘K，
+       这里只管自己的菜单：Esc 收起菜单即可 */
     document.addEventListener('keydown', function (e) {
-      var searchOpen = !overlay.hidden;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (searchOpen) { overlay.classList.remove('open'); overlay.hidden = true; }
-        else { overlay.hidden = false; overlay.classList.add('open'); setTimeout(function () { var i = document.getElementById('searchInput'); i && i.focus(); }, 40); }
-        return;
-      }
-      if (e.key === 'Escape') {
-        closeAll();
-        if (searchOpen) { overlay.classList.remove('open'); overlay.hidden = true; }
-      }
+      if (e.key === 'Escape') closeAll();
     });
 
     /* 初始化 */
