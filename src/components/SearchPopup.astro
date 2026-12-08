@@ -29,7 +29,7 @@ const base = import.meta.env.BASE_URL;
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/fuse.js@7.1.0/dist/fuse.min.js" defer></script>
+<script is:inline src={`${base}js/fuse.min.js`} defer data-fuse></script>
 <script is:inline>
   (function () {
     var overlay = document.getElementById('searchOverlay');
@@ -49,6 +49,7 @@ const base = import.meta.env.BASE_URL;
     var active = 0;
     var page = 0;
     var searched = false;
+    var lastQuery = '';
 
     function esc(s) {
       return String(s).replace(/[&<>]/g, function (c) {
@@ -67,25 +68,57 @@ const base = import.meta.env.BASE_URL;
       return out + esc(text.slice(last));
     }
 
+    // 正文摘录：命中处前后各取一段，命中词加 <mark>
+    function snippet(body, q) {
+      if (!body) return '';
+      var at = body.toLowerCase().indexOf(q.toLowerCase());
+      if (at === -1) return esc(body.slice(0, 70)) + (body.length > 70 ? '…' : '');
+      var start = Math.max(0, at - 24);
+      var end = Math.min(body.length, at + q.length + 56);
+      return (start > 0 ? '…' : '') +
+        esc(body.slice(start, at)) +
+        '<mark>' + esc(body.slice(at, at + q.length)) + '</mark>' +
+        esc(body.slice(at + q.length, end)) +
+        (end < body.length ? '…' : '');
+    }
+
+    // fuse.min.js 用 defer 加载，可能晚于本脚本就绪
+    function ensureFuse() {
+      if (window.Fuse) return Promise.resolve();
+      return new Promise(function (resolve, reject) {
+        var s = document.querySelector('script[data-fuse]');
+        if (!s) { reject(new Error('fuse missing')); return; }
+        s.addEventListener('load', function () { resolve(); });
+        s.addEventListener('error', function () { reject(new Error('fuse load error')); });
+      });
+    }
+
+    function buildFuse(data) {
+      return new window.Fuse(data, {
+        keys: [
+          { name: 'title', weight: 0.45 },
+          { name: 'tags', weight: 0.2 },
+          { name: 'desc', weight: 0.15 },
+          { name: 'body', weight: 0.2 },
+        ],
+        includeMatches: true,
+        threshold: 0.38,
+        ignoreLocation: true,
+        minMatchCharLength: 1,
+      });
+    }
+
     function loadIndex() {
       if (INDEX !== null) return;
       count.textContent = '加载索引…';
-      fetch(BASE + 'js/search-index.json')
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          INDEX = data;
-          fuse = new Fuse(data, {
-            keys: [
-              { name: 'title', weight: 0.7 },
-              { name: 'desc', weight: 0.2 },
-              { name: 'cats', weight: 0.1 },
-            ],
-            includeMatches: true,
-            threshold: 0.38,
-            ignoreLocation: true,
-            minMatchCharLength: 1,
-          });
-          count.textContent = data.length + ' 篇可搜';
+      Promise.all([
+        fetch(BASE + 'js/search-index.json').then(function (r) { return r.json(); }),
+        ensureFuse(),
+      ])
+        .then(function (res) {
+          INDEX = res[0];
+          fuse = buildFuse(INDEX);
+          count.textContent = INDEX.length + ' 篇可搜';
         })
         .catch(function () { count.textContent = '索引加载失败'; });
     }
@@ -128,8 +161,12 @@ const base = import.meta.env.BASE_URL;
         return;
       }
       if (!fuse) { loadIndex(); return; }
-      list = fuse.search(v).map(function (r) { return r.item; });
+      list = fuse.search(v).map(function (r) {
+        r.item._m = r.matches || [];
+        return r.item;
+      });
       searched = true;
+      lastQuery = v;
       saveHistory(v);
       page = 0;
       active = 0;
@@ -138,6 +175,7 @@ const base = import.meta.env.BASE_URL;
 
     function renderList() {
       if (!searched) return;
+      var q = lastQuery;
       var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
       if (page >= pages) page = pages - 1;
       var slice = list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -154,10 +192,14 @@ const base = import.meta.env.BASE_URL;
           '<span class="search-item-body">' +
           '<span class="search-item-title">' + mark(it.title, tm && tm.indices) + '</span>' +
           '<span class="search-item-desc">' + mark(it.desc, dm && dm.indices) + '</span>' +
+          (it.body ? '<span class="search-item-snippet">' + snippet(it.body, q || '') + '</span>' : '') +
           '</span>' +
           '<span class="search-tag">' + esc((it.cats || [])[0] || '') + '</span>' +
           '</a>';
       });
+      if (!list.length) {
+        html = '<div class="search-empty">没有找到「' + esc(q || '') + '」<br />换个关键词试试，比如某个单词或标签</div>';
+      }
       results.innerHTML = html;
       count.textContent = list.length + ' 条结果' + (pages > 1 ? ' · ' + (page + 1) + '/' + pages : '');
       renderPager(pages);

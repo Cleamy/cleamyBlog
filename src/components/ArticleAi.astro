@@ -4,92 +4,103 @@ import { ai } from '../data/config';
 const configured = Boolean(ai.endpoint && ai.model);
 ---
 
-<div class="ai-panel paper-card p-5 mt-6 reveal" data-ai-panel>
-  <div class="flex items-center gap-2 mb-4">
-    <span class="text-xl">✨</span>
-    <h3 class="font-bold">AI 助手（实验）</h3>
-    {!configured && <span class="text-xs text-[var(--color-text-secondary)]">未设置</span>}
+{configured && (
+  <div
+    class="ai-panel paper-card p-5 mt-6 reveal"
+    data-ai-panel
+    data-endpoint={ai.endpoint}
+    data-model={ai.model}
+  >
+    <div class="flex items-center gap-2 mb-4">
+      <span class="text-xl">✨</span>
+      <h3 class="font-bold">AI 助手（实验）</h3>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button class="tool-btn" data-ai-tldr>生成文章摘要</button>
+      <button class="tool-btn" data-ai-ask>向博客提问</button>
+    </div>
+
+    <div class="ai-tldr hidden" data-ai-tldr-out></div>
+
+    <div class="ai-ask hidden" data-ai-ask-out>
+      <textarea class="tool-input" rows="2" placeholder="问点关于博客的问题…"></textarea>
+      <button class="tool-btn mt-2" data-ai-ask-send>发送</button>
+      <div class="tool-output mt-2" data-ai-ask-result></div>
+    </div>
   </div>
+)}
 
-  <div class="flex flex-wrap gap-2 mb-4">
-    <button class="tool-btn" data-ai-tldr disabled={!configured ? '' : undefined}>
-      {configured ? '生成文章摘要' : '摘要：未设置'}
-    </button>
-    <button class="tool-btn" data-ai-ask disabled={!configured ? '' : undefined}>
-      {configured ? '向博客提问' : '提问：未设置'}
-    </button>
-  </div>
+{configured && (
+  <script is:inline>
+    (function () {
+      // 未配置时面板不渲染，脚本也不注入；这里再兜一层，避免选择器为空报错
+      var panel = document.querySelector('[data-ai-panel]');
+      if (!panel) return;
 
-  <div class="ai-tldr hidden" data-ai-tldr-out></div>
+      var cfg = {
+        endpoint: panel.dataset.endpoint || '',
+        model: panel.dataset.model || '',
+      };
 
-  <div class="ai-ask hidden" data-ai-ask-out>
-    <textarea class="tool-input" rows="2" placeholder="问点关于博客的问题…"></textarea>
-    <button class="tool-btn tool-btn mt-2" data-ai-ask-send>发送</button>
-    <div class="tool-output mt-2" data-ai-ask-result></div>
-  </div>
-</div>
+      var cache = function (k, v) {
+        try { localStorage.setItem('ai:' + k, v); } catch (e) {}
+      };
+      var readCache = function (k) {
+        try { return localStorage.getItem('ai:' + k); } catch (e) { return null; }
+      };
 
-<script is:inline>
-  const panel = document.querySelector('[data-ai-panel]');
-  const cfg = { endpoint: '${ai.endpoint}', model: '${ai.model}' };
-  const configured = Boolean(cfg.endpoint && cfg.model);
-  const cache = (k, v) => {
-    try { localStorage.setItem('ai:' + k, v); } catch (e) {}
-  };
-  const readCache = (k) => { try { return localStorage.getItem('ai:' + k); } catch (e) { return null; } };
+      async function callAi(prompt) {
+        var res = await fetch(cfg.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: cfg.model, prompt: prompt }),
+        });
+        if (!res.ok) throw new Error('请求失败：' + res.status);
+        var data = await res.json();
+        return data.choices?.[0]?.message?.content || data.output?.text || JSON.stringify(data);
+      }
 
-  async function callAi(prompt) {
-    const res = await fetch(cfg.endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: cfg.model, prompt }),
-    });
-    if (!res.ok) throw new Error('请求失败：' + res.status);
-    const data = await res.json();
-    return data.choices?.[0]?.message?.content || data.output?.text || JSON.stringify(data);
-  }
+      // TL;DR
+      var tldrBtn = panel.querySelector('[data-ai-tldr]');
+      var tldrOut = panel.querySelector('[data-ai-tldr-out]');
+      tldrBtn.addEventListener('click', async function () {
+        tldrBtn.textContent = '生成中…';
+        tldrOut.textContent = '';
+        tldrOut.classList.remove('hidden');
+        var key = location.pathname;
+        var cached = readCache('tldr:' + key);
+        if (cached) { tldrOut.textContent = cached; tldrBtn.textContent = '重新生成摘要'; return; }
+        try {
+          var body = document.querySelector('.prose-blog');
+          var text = await callAi('请用三句话概括以下文章的要点：\n\n' + (body ? body.innerText.slice(0, 3000) : ''));
+          cache('tldr:' + key, text);
+          tldrOut.textContent = text;
+        } catch (e) {
+          tldrOut.textContent = '⚠ ' + e.message;
+        }
+        tldrBtn.textContent = '重新生成摘要';
+      });
 
-  // 运行时代码按需加载：未配置密钥时本段 fetch 永不触发，ai.js 由浏览器在首次点击时请求
+      // 向博客提问
+      var askBtn = panel.querySelector('[data-ai-ask]');
+      var askOut = panel.querySelector('[data-ai-ask-out]');
+      askBtn.addEventListener('click', function () { askOut.classList.toggle('hidden'); });
 
-  // TL;DR
-  const tldrBtn = panel.querySelector('[data-ai-tldr]');
-  const tldrOut = panel.querySelector('[data-ai-tldr-out]');
-  tldrBtn.addEventListener('click', async () => {
-    if (!configured) return;
-    tldrBtn.textContent = '生成中…';
-    tldrOut.textContent = '';
-    tldrOut.classList.remove('hidden');
-    const key = location.pathname;
-    const cached = readCache('tldr:' + key);
-    if (cached) { tldrOut.textContent = cached; tldrBtn.textContent = '重新生成摘要'; return; }
-    try {
-      const text = await callAi('请用三句话概括以下文章的要点：\n\n' + document.querySelector('.prose-blog')?.innerText.slice(0, 3000));
-      cache('tldr:' + key, text);
-      tldrOut.textContent = text;
-    } catch (e) {
-      tldrOut.textContent = '⚠ ' + e.message;
-    }
-    tldrBtn.textContent = '重新生成摘要';
-  });
-
-  // 向博客提问
-  const askBtn = panel.querySelector('[data-ai-ask]');
-  const askOut = panel.querySelector('[data-ai-ask-out]');
-  askBtn.addEventListener('click', () => askOut.classList.toggle('hidden'));
-
-  const sendBtn = panel.querySelector('[data-ai-ask-send]');
-  const result = panel.querySelector('[data-ai-ask-result]');
-  sendBtn.addEventListener('click', async () => {
-    const q = panel.querySelector('[data-ai-ask-out] textarea').value.trim();
-    if (!q) return;
-    sendBtn.textContent = '思考中…';
-    result.textContent = '';
-    try {
-      const text = await callAi('基于本站内容回答：' + q);
-      result.textContent = text;
-    } catch (e) {
-      result.textContent = '⚠ ' + e.message;
-    }
-    sendBtn.textContent = '发送';
-  });
-</script>
+      var sendBtn = panel.querySelector('[data-ai-ask-send]');
+      var result = panel.querySelector('[data-ai-ask-result]');
+      sendBtn.addEventListener('click', async function () {
+        var q = panel.querySelector('[data-ai-ask-out] textarea').value.trim();
+        if (!q) return;
+        sendBtn.textContent = '思考中…';
+        result.textContent = '';
+        try {
+          result.textContent = await callAi('基于本站内容回答：' + q);
+        } catch (e) {
+          result.textContent = '⚠ ' + e.message;
+        }
+        sendBtn.textContent = '发送';
+      });
+    })();
+  </script>
+)}

@@ -53,7 +53,9 @@ const isActive = (href) => {
       </div>
     </a>
 
-    <div class="pen-links">
+    <button id="penMenuBtn" class="pen-menu-btn" aria-label="展开导航菜单" aria-expanded="false" aria-controls="penLinks">☰</button>
+
+    <div class="pen-links" id="penLinks">
       {groups.map((group) => (
         <div class="pen-group">
           <div class="pen-group-label">{group.label}</div>
@@ -118,11 +120,32 @@ const isActive = (href) => {
     });
 
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && pen.classList.contains('menu-open')) {
+        setMenu(false);
+        return;
+      }
       if (e.key === 'Escape' && !collapsed) {
         collapsed = true;
         localStorage.setItem('penCollapsed', '1');
         apply();
       }
+    });
+
+    // ——— 移动端菜单（窄屏下导航项收进下拉面板） ———
+    const menuBtn = document.getElementById('penMenuBtn');
+    const linksEl = document.getElementById('penLinks');
+
+    function setMenu(open) {
+      pen.classList.toggle('menu-open', open);
+      menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    menuBtn.addEventListener('click', () => {
+      setMenu(!pen.classList.contains('menu-open'));
+    });
+
+    linksEl.addEventListener('click', (e) => {
+      if (e.target.closest('a')) setMenu(false);
     });
 
     // ——— 拖拽：拖动时收成小方块跟手，松手吸附最近边 ———
@@ -417,6 +440,29 @@ const isActive = (href) => {
     font-size: 10px;
   }
 
+  /* 移动端菜单按钮：桌面端不显示 */
+  .pen-menu-btn {
+    display: none;
+    margin-left: auto;
+    width: 36px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px dashed var(--color-border);
+    background: transparent;
+    color: var(--color-text);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .pen-menu-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
   /* 收起态：跟手小方块 / 角落小图标 */
   .pen-toggle {
     display: none;
@@ -485,11 +531,51 @@ const isActive = (href) => {
 
     .pen-bar {
       padding: 0.4rem 0.6rem;
+      position: relative;
+    }
+
+    .pen-menu-btn {
+      display: inline-flex;
+    }
+
+    /* 窄屏：导航项收进下拉面板，避免横向溢出点不到 */
+    .pen-links {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      flex: none;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 0.4rem 0.6rem 0.6rem;
+      background: var(--color-surface);
+      border-bottom: 1px dashed var(--color-border);
+      box-shadow: 0 10px 24px rgba(16, 24, 40, 0.08);
+      max-height: 70vh;
+      overflow-x: visible;
+      overflow-y: auto;
+    }
+
+    .pen-case.menu-open .pen-links {
+      display: flex;
+    }
+
+    .pen-group {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .pen-group + .pen-group {
+      margin-top: 0.35rem;
+      padding-top: 0.35rem;
+      border-top: 1px dashed var(--color-border);
     }
 
     .pen-link {
-      padding: 0.3rem 0.5rem;
-      font-size: 12px;
+      padding: 0.55rem 0.6rem;
+      font-size: 14px;
     }
   }
 

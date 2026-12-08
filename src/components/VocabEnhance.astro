@@ -1,0 +1,244 @@
+---
+// 单词表增强：给「word / meaning / action / audio」四列表格补上发音与掌握标记。
+// 纯前端实现，进度存 localStorage，不改动任何 markdown 源文件。
+---
+
+<script is:inline>
+  (function () {
+    var TTS_OK = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+    var STORE_KEY = 'vocab:' + location.pathname;
+
+    function loadMastered() {
+      try {
+        var raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveMastered(list) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+
+    function speak(word) {
+      if (!TTS_OK) return;
+      try {
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(word);
+        u.lang = 'en-US';
+        u.rate = 0.9;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function cellText(row, i) {
+      var cell = row.children[i];
+      return cell ? cell.textContent.trim() : '';
+    }
+
+    function findVocabTables() {
+      var tables = Array.prototype.slice.call(document.querySelectorAll('.prose-blog table'));
+      return tables.filter(function (table) {
+        var head = table.querySelector('thead tr') || table.querySelector('tr');
+        if (!head) return false;
+        var names = Array.prototype.map.call(head.children, function (th) {
+          return th.textContent.trim().toLowerCase();
+        });
+        return names.indexOf('word') !== -1 && names.indexOf('meaning') !== -1;
+      });
+    }
+
+    var mastered = loadMastered();
+    var masteredSet = Object.create(null);
+    mastered.forEach(function (w) { masteredSet[w] = true; });
+
+    var tables = findVocabTables();
+    if (!tables.length) return;
+
+    tables.forEach(function (table) {
+      var head = table.querySelector('thead tr') || table.querySelector('tr');
+      var names = Array.prototype.map.call(head.children, function (th) {
+        return th.textContent.trim().toLowerCase();
+      });
+      var wordIdx = names.indexOf('word');
+      var meaningIdx = names.indexOf('meaning');
+      var actionIdx = names.indexOf('action');
+      var audioIdx = names.indexOf('audio');
+
+      table.classList.add('vocab-table');
+
+      var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr'));
+      if (!rows.length) return;
+
+      var words = [];
+
+      rows.forEach(function (row) {
+        var word = cellText(row, wordIdx);
+        if (!word) return;
+        words.push(word);
+
+        var meaningCell = row.children[meaningIdx];
+        if (meaningCell) {
+          meaningCell.classList.add('vocab-meaning');
+          meaningCell.addEventListener('click', function () {
+            meaningCell.classList.toggle('revealed');
+          });
+        }
+
+        if (actionIdx !== -1 && row.children[actionIdx]) {
+          var actionCell = row.children[actionIdx];
+          var check = document.createElement('button');
+          check.type = 'button';
+          check.className = 'vocab-check';
+          check.setAttribute('aria-pressed', masteredSet[word] ? 'true' : 'false');
+          check.title = '标记为已掌握';
+          check.textContent = masteredSet[word] ? '✓ 已掌握' : '标记';
+          check.addEventListener('click', function () {
+            var on = !masteredSet[word];
+            if (on) {
+              masteredSet[word] = true;
+              mastered.push(word);
+            } else {
+              delete masteredSet[word];
+              mastered = mastered.filter(function (w) { return w !== word; });
+            }
+            saveMastered(mastered);
+            check.setAttribute('aria-pressed', on ? 'true' : 'false');
+            check.textContent = on ? '✓ 已掌握' : '标记';
+            row.classList.toggle('is-mastered', on);
+            updateProgress();
+          });
+          actionCell.textContent = '';
+          actionCell.appendChild(check);
+          row.classList.toggle('is-mastered', !!masteredSet[word]);
+        }
+
+        if (TTS_OK && audioIdx !== -1 && row.children[audioIdx]) {
+          var audioCell = row.children[audioIdx];
+          var play = document.createElement('button');
+          play.type = 'button';
+          play.className = 'vocab-audio';
+          play.title = '朗读 ' + word;
+          play.setAttribute('aria-label', '朗读 ' + word);
+          play.textContent = '🔊';
+          play.addEventListener('click', function () { speak(word); });
+          audioCell.textContent = '';
+          audioCell.appendChild(play);
+        }
+      });
+
+      var toolbar = document.createElement('div');
+      toolbar.className = 'vocab-toolbar';
+
+      var progress = document.createElement('span');
+      progress.className = 'vocab-progress';
+
+      var quizBtn = document.createElement('button');
+      quizBtn.type = 'button';
+      quizBtn.className = 'tool-btn';
+      quizBtn.textContent = '隐藏释义自测';
+
+      var resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'tool-btn';
+      resetBtn.textContent = '重置本篇进度';
+
+      function updateProgress() {
+        var done = words.filter(function (w) { return masteredSet[w]; }).length;
+        progress.textContent = '已掌握 ' + done + ' / ' + words.length;
+      }
+
+      quizBtn.addEventListener('click', function () {
+        var on = table.classList.toggle('vocab-quiz');
+        quizBtn.textContent = on ? '显示释义' : '隐藏释义自测';
+        if (!on) {
+          Array.prototype.forEach.call(table.querySelectorAll('.vocab-meaning.revealed'), function (c) {
+            c.classList.remove('revealed');
+          });
+        }
+      });
+
+      resetBtn.addEventListener('click', function () {
+        words.forEach(function (w) { delete masteredSet[w]; });
+        mastered = mastered.filter(function (w) { return words.indexOf(w) === -1; });
+        saveMastered(mastered);
+        Array.prototype.forEach.call(table.querySelectorAll('tr.is-mastered'), function (r) {
+          r.classList.remove('is-mastered');
+        });
+        Array.prototype.forEach.call(table.querySelectorAll('.vocab-check'), function (b) {
+          b.setAttribute('aria-pressed', 'false');
+          b.textContent = '标记';
+        });
+        updateProgress();
+      });
+
+      toolbar.appendChild(progress);
+      toolbar.appendChild(quizBtn);
+      toolbar.appendChild(resetBtn);
+      table.parentNode.insertBefore(toolbar, table);
+      updateProgress();
+    });
+  })();
+</script>
+
+<style is:global>
+  .vocab-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  .vocab-progress {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin-right: auto;
+  }
+
+  .vocab-check,
+  .vocab-audio {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12px;
+    line-height: 1;
+    padding: 0.3rem 0.55rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+  }
+
+  .vocab-check:hover,
+  .vocab-audio:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .vocab-check[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: #fff;
+  }
+
+  .vocab-table tr.is-mastered td {
+    opacity: 0.55;
+  }
+
+  .vocab-table tr.is-mastered td:first-child {
+    text-decoration: line-through;
+  }
+
+  .vocab-table.vocab-quiz .vocab-meaning {
+    filter: blur(5px);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .vocab-table.vocab-quiz .vocab-meaning.revealed {
+    filter: none;
+    user-select: auto;
+  }
+</style>

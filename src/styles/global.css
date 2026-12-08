@@ -1227,6 +1227,24 @@ select {
   padding: 0;
 }
 
+.search-item-snippet {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.search-item-snippet mark {
+  background: rgba(156, 107, 74, 0.14);
+  color: var(--color-text);
+  font-weight: 600;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
 .search-tag {
   font-size: 11px;
   color: var(--color-accent);

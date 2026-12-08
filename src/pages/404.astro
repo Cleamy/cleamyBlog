@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const toDate = (value) => (value instanceof Date ? value : new Date(value));
+
+const recentPosts = (await getCollection('blog', ({ data }) => data.draft !== true && data.date))
+  .filter((post) => !isNaN(toDate(post.data.date).getTime()))
+  .sort((a, b) => toDate(b.data.date).valueOf() - toDate(a.data.date).valueOf())
+  .slice(0, 5);
+---
+
+<BaseLayout title="页面不存在" description="没有找到这个页面">
+  <div class="container-page py-16 max-w-3xl">
+    <div class="text-center mb-10">
+      <p class="font-hand text-6xl md:text-7xl text-accent mb-3">404</p>
+      <h1 class="text-2xl md:text-3xl font-bold mb-3">
+        <span class="hand-underline">这一页不在便签本里</span>
+      </h1>
+      <p class="text-[var(--color-text-secondary)]">
+        链接可能已经变了，或者内容被挪到了别处。
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-center gap-3 mb-12">
+      <a
+        href={`${base}/`}
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--color-accent)] text-white font-medium hover:bg-[var(--color-accent-dark)] transition-colors"
+      >
+        回到首页
+      </a>
+      <button
+        type="button"
+        data-open-search
+        class="px-5 py-2.5 rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:text-accent hover:border-accent transition-colors"
+      >
+        搜索站内内容
+      </button>
+      <a
+        href={`${base}/archives`}
+        class="px-5 py-2.5 rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:text-accent hover:border-accent transition-colors"
+      >
+        看看归档
+      </a>
+    </div>
+
+    {recentPosts.length > 0 && (
+      <section class="paper-card p-6 md:p-8">
+        <h2 class="font-hand text-2xl text-accent mb-4">最近的笔记</h2>
+        <ul class="divide-y divide-dashed divide-[var(--color-border)]">
+          {recentPosts.map((post) => (
+            <li>
+              <a
+                href={`${base}/posts/${post.slug.replace(/\//g, '-')}`}
+                class="flex items-baseline gap-3 py-2.5 hover:text-accent transition-colors"
+              >
+                <span class="text-xs text-[var(--color-text-secondary)] whitespace-nowrap">
+                  {toDate(post.data.date).getFullYear()}年{toDate(post.data.date).getMonth() + 1}月
+                </span>
+                <span class="text-sm font-medium">{post.data.title}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+
+  <script is:inline>
+    (function () {
+      var btn = document.querySelector('[data-open-search]');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var trigger = document.getElementById('searchTrigger');
+        if (trigger) trigger.click();
+      });
+    })();
+  </script>
+</BaseLayout>

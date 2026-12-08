@@ -9,7 +9,7 @@ export interface Photo {
 }
 
 export const photos: Photo[] = [
-  { src: 'assets/cleamy.jpg', title: 'Cleamy 的头像', desc: '博客主人的一张头像照，用作相册开页第一张。', category: '生活' },
+  { src: 'cleamy.jpg', title: 'Cleamy 的头像', desc: '博客主人的一张头像照，用作相册开页第一张。', category: '生活' },
   { src: 'assets/1.png', title: '便签页一', desc: '灵感图：撕页笔记本的纹理特写。', category: '灵感' },
   { src: 'assets/10.png', title: '便签页二', desc: '便利贴墙，手写感的重要素材。', category: '灵感' },
   { src: 'assets/11.png', title: '便签页三', desc: '方格纸底纹，配代码块很好看。', category: '灵感' },
