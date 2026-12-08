@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 import { bookmarks } from '../data/bookmarks';
 
 const title = '书签';
@@ -10,20 +11,16 @@ const searchable = (b) => [b.name, b.desc, b.category].join(' ').toLowerCase();
 ---
 
 <BaseLayout title={title} description={description} canonical={`${base}/links/`}>
-  <section class="container-page pt-14 md:pt-20 pb-8">
-    <p class="font-hand text-xl text-accent mb-1">✎ Bookmarks</p>
-    <h1 class="text-3xl md:text-5xl font-bold">书签</h1>
-    <p class="text-[var(--color-text-secondary)] mt-2">我常用的站点，都在这里了。</p>
-
-    <div class="mt-6 max-w-md">
-      <input
-        id="bmSearch"
-        type="search"
-        placeholder="搜索书签"
-        class="tool-input"
-      />
+  <PageHero
+    eyebrow="Bookmarks"
+    title="书签"
+    subtitle="我常用的站点，都在这里了。开发、设计、文档、学习资源，一处收录。"
+    stats={[{ label: '个站点', value: bookmarks.length }, { label: '个分组', value: categories.length }]}
+  >
+    <div class="max-w-md">
+      <input id="bmSearch" type="search" placeholder="搜索书签" class="tool-input" />
     </div>
-  </section>
+  </PageHero>
 
   <section class="container-page pb-20">
     {categories.map((cat) => (

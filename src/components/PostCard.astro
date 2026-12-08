@@ -10,24 +10,41 @@ const formattedDate = !isNaN(safeDate.getTime()) ? format(safeDate, 'yyyy年M月
 const categories = data.categories || [];
 const slug = rawSlug.replace(/\//g, '-');
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+// 阅读时长与字数（与文章页同一套算法）
+const body = post.body || '';
+const zhCount = (body.match(/[一-龥]/g) || []).length;
+const enWords = (body.match(/[a-zA-Z]+/g) || []).length;
+const readingTime = Math.max(1, Math.ceil(zhCount / 300 + enWords / 200));
+
+// 每张卡片一个固定的便签色与轻微倾斜角，按 slug 哈希，稳定不随渲染顺序变化
+const palette = ['#fef3c7', '#fce7f3', '#dbeafe', '#dcfce7', '#ffedd5'];
+let hash = 0;
+for (let i = 0; i < slug.length; i++) hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
+const noteColor = palette[hash % palette.length];
+const tilt = ((hash >> 3) % 5) * 0.35 - 0.7; // -0.7° ~ 0.7°
 ---
 
 <a
   href={`${base}/posts/${slug}`}
   class:list={['note-card group block w-full mb-5', featured ? 'md:col-span-2' : '', tall ? 'card-tall' : '']}
+  style={`--nc-color:${noteColor}; --nc-tilt:${tilt}deg;`}
 >
-  <div class="p-5">    <div class="flex items-center gap-2 mb-2.5">
+  <div class="nc-body">
+    <span class="nc-tape" aria-hidden="true"></span>
+
+    <div class="nc-top">
       {formattedDate && (
-        <span class="font-hand text-base text-accent leading-none">✎ {formattedDate}</span>
+        <span class="nc-date font-hand">✎ {formattedDate}</span>
       )}
       {categories[0] && (
-        <span class="text-xs text-[var(--color-text-secondary)]/70">· {categories[0]}</span>
+        <span class="nc-cat">{categories[0]}</span>
       )}
     </div>
 
     <h3
       class:list={[
-        'font-bold leading-snug mb-2 group-hover:text-accent transition-colors',
+        'nc-title',
         featured ? 'text-xl md:text-2xl' : (tall ? 'text-lg md:text-xl' : 'text-base md:text-lg'),
       ]}
     >
@@ -35,17 +52,174 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     </h3>
 
     {data.description && (
-      <p class="text-sm text-[var(--color-text-secondary)] leading-relaxed {tall ? '' : 'line-clamp-1'}">
+      <p class:list={['nc-desc', tall ? '' : 'line-clamp-2']}>
         {data.description}
       </p>
     )}
 
-    {(data.tags || []).length > 0 && (
-      <div class="mt-3 flex flex-wrap gap-x-2.5 gap-y-1 {tall ? 'mt-4' : ''}">
+    <div class="nc-foot">
+      <div class="nc-tags">
         {(data.tags || []).slice(0, 3).map((tag) => (
-          <span class="text-[11px] text-[var(--color-text-secondary)]/70 font-mono">#{tag}</span>
+          <span class="nc-tag">#{tag}</span>
         ))}
       </div>
-    )}
+      <span class="nc-more">
+        <span class="nc-time">约 {readingTime} 分钟</span>
+        <span class="nc-arrow" aria-hidden="true">→</span>
+      </span>
+    </div>
   </div>
 </a>
+
+<style is:global>
+  .note-card {
+    position: relative;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    rotate: var(--nc-tilt, 0deg);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                rotate 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.25s;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.05), 6px 8px 18px rgba(0, 0, 0, 0.05);
+  }
+
+  /* 顶部便签色带 */
+  .note-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 6px;
+    border-radius: 16px 16px 0 0;
+    background: var(--nc-color, #fef3c7);
+    opacity: 0.9;
+  }
+
+  .note-card > .nc-body {
+    padding: 20px 20px 16px;
+  }
+
+  .note-card.card-tall > .nc-body {
+    padding: 28px 24px 20px;
+  }
+
+  .nc-tape {
+    position: absolute;
+    top: -9px;
+    right: 26px;
+    width: 58px;
+    height: 18px;
+    background: color-mix(in srgb, var(--nc-color, #fef3c7) 85%, #fff);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    rotate: 4deg;
+    opacity: 0.85;
+    transition: rotate 0.28s ease, opacity 0.28s ease;
+  }
+
+  .nc-top {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .nc-date {
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--color-accent);
+  }
+
+  .nc-cat {
+    font-size: 11px;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    border: 1px dashed var(--color-border);
+    color: var(--color-text-secondary);
+  }
+
+  .nc-title {
+    font-weight: 700;
+    line-height: 1.4;
+    margin-bottom: 0.5rem;
+    transition: color 0.2s;
+  }
+
+  .nc-desc {
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+  }
+
+  .nc-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  .nc-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.6rem;
+    min-width: 0;
+  }
+
+  .nc-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    opacity: 0.75;
+  }
+
+  .nc-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    transition: color 0.2s;
+  }
+
+  .nc-time {
+    opacity: 0.75;
+  }
+
+  .nc-arrow {
+    transition: translate 0.25s ease;
+  }
+
+  .note-card:hover {
+    transform: translateY(-5px);
+    rotate: 0deg;
+    border-color: var(--color-accent);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.06), 12px 16px 30px rgba(0, 0, 0, 0.09);
+  }
+
+  .note-card:hover .nc-tape {
+    rotate: -4deg;
+    opacity: 1;
+  }
+
+  .note-card:hover .nc-title,
+  .note-card:hover .nc-more {
+    color: var(--color-accent);
+  }
+
+  .note-card:hover .nc-arrow {
+    translate: 4px 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .note-card,
+    .note-card:hover {
+      rotate: 0deg;
+      transform: none;
+      transition: none;
+    }
+  }
+</style>

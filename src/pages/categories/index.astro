@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
 import { getCollection } from 'astro:content';
 
 const blog = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
@@ -20,19 +21,15 @@ const description = '所有文章分类';
 ---
 
 <BaseLayout title={title} description={description}>
-  <div class="container-page py-12">
-    <div class="mb-12 text-center">
-      <div class="inline-block relative mb-4">
-        <div class="absolute -inset-3 bg-sticky-blue -rotate-1 rounded-lg opacity-80" style="z-index:-1;"></div>
-        <span class="font-hand text-accent text-lg">Categories</span>
-      </div>
-      <h1 class="text-4xl md:text-5xl font-bold mb-3">
-        <span class="hand-underline">所有分类</span>
-      </h1>
-      <p class="text-[var(--color-text-secondary)] font-hand text-xl">共 ${sortedCategories.length} 个分类</p>
-    </div>
+  <PageHero
+    eyebrow="Categories"
+    title="所有分类"
+    subtitle="按主题分门别类，方便从一整个方向读下去。"
+    stats={[{ label: '个分类', value: sortedCategories.length }]}
+  />
 
-    <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-5xl mx-auto">
+  <div class="container-page pb-16">
+<div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
       {sortedCategories.map(([cat, count]) => (
         <a href={`/categories/${encodeURIComponent(cat)}`} class="cat-card group">
           <div class="cat-card-top">

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 import { getCollection } from 'astro:content';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -32,21 +33,22 @@ const years = [...byYear.keys()].sort((a, b) => b - a);
 ---
 
 <BaseLayout title={title} description={description} canonical={`${base}/timeline/`}>
-  <section class="container-page pt-14 md:pt-20 pb-12">
-    <p class="font-hand text-xl text-accent mb-1">✎ Timeline</p>
-    <h1 class="text-3xl md:text-5xl font-bold mb-6">时光轴</h1>
-    <dl class="flex flex-wrap gap-x-8 gap-y-2 mb-10 text-sm">
-      <div><dt class="text-[var(--color-text-secondary)] mr-1">共</dt><dd class="font-hand text-xl text-accent leading-none">{sorted.length}</dd><dt class="text-[var(--color-text-secondary)]">篇</dd></div>
-      <div><dt class="text-[var(--color-text-secondary)] mr-1">跨越</dt><dd class="font-hand text-xl text-accent leading-none">{years.length}</dd><dt class="text-[var(--color-text-secondary)]">年</dd></div>
-      <div><dt class="text-[var(--color-text-secondary)] mr-1">最高产</dt><dd class="font-hand text-xl text-accent leading-none">{bestYear[0]}</dd><dt class="text-[var(--color-text-secondary)]">年（{bestYear[1].length} 篇）</dd></div>
-    </dl>
-
-    <nav class="flex flex-wrap gap-2 mb-10">
+  <PageHero
+    eyebrow="Timeline"
+    title="时光轴"
+    subtitle="按年份展开的一页页生活轨迹，越往下越早。"
+    stats={[
+      { label: '篇笔记', value: sorted.length },
+      { label: '年跨度', value: years.length },
+      { label: `最高产 ${bestYear[0]} 年`, value: `${bestYear[1].length} 篇` },
+    ]}
+  >
+    <nav class="flex flex-wrap gap-2">
       {years.map((y) => (
         <a href={`${base}/timeline/#y${y}`} class="tool-btn">{y} 年</a>
       ))}
     </nav>
-  </section>
+  </PageHero>
 
   <section class="container-page pb-24">
     <div class="timeline">

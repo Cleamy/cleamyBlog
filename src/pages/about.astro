@@ -1,21 +1,28 @@
 ﻿---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import { getCollection } from 'astro:content';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const posts = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
+const tagCount = new Set(posts.flatMap((p) => p.data.tags || [])).size;
+const catCount = new Set(posts.flatMap((p) => p.data.categories || [])).size;
 ---
 
 <BaseLayout title="关于" description="关于我和这个博客">
-  <div class="container-page py-12 max-w-3xl">
-    <div class="text-center mb-12">
-      <div class="w-24 h-24 rounded-full bg-gradient-to-br from-accent to-accent-dark flex items-center justify-center text-white font-hand text-4xl shadow-paper mx-auto mb-5 -rotate-3">
-        C
-      </div>
-      <h1 class="text-4xl md:text-5xl font-bold mb-3">
-        <span class="hand-underline">关于 Cleamy</span>
-      </h1>
-      <p class="font-hand text-xl text-accent opacity-70">Hello World 👋</p>
-    </div>
+  <PageHero
+    eyebrow="关于这个博客"
+    title="关于 Cleamy"
+    subtitle="一个喜欢写代码、做东西的全栈开发者，把学习过程一页页贴进这本在线便签本。"
+    stats={[
+      { label: '篇笔记', value: posts.length },
+      { label: '个分类', value: catCount },
+      { label: '个标签', value: tagCount },
+    ]}
+    icon="✎"
+  />
 
-    <div class="paper-card p-8 md:p-10 space-y-6 leading-relaxed">
+  <div class="container-page pb-16 max-w-3xl">
+    <div class="paper-card p-8 md:p-10 space-y-6 leading-relaxed -mt-2">
       <p>
         你好！我是 <span class="font-hand text-2xl text-accent">Cleamy</span>，
         一名热爱写代码和做东西的全栈开发者。
@@ -48,7 +55,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         </li>
         <li class="flex items-center gap-3">
           <span class="font-hand text-accent w-16">GitHub</span>
-          <a href="https://github.com/" class="text-[var(--color-text-secondary)] hover:text-accent">github.com/cleamy</a>
+          <a href="https://github.com/cleamy" class="text-[var(--color-text-secondary)] hover:text-accent">github.com/cleamy</a>
         </li>
         <li class="flex items-center gap-3">
           <span class="font-hand text-accent w-16">RSS</span>

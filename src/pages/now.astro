@@ -1,67 +1,206 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import { getCollection } from 'astro:content';
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
 
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const title = '近况';
-const description = 'Cleamy 最近在做什么、在学什么、在玩什么。';
+const description = 'Cleamy 最近在做什么、在学什么、在折腾什么。';
+
+const posts = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
+const latest = [...posts]
+  .filter((p) => {
+    const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+    return !isNaN(d.getTime());
+  })
+  .sort((a, b) => {
+    const ad = a.data.date instanceof Date ? a.data.date : new Date(a.data.date);
+    const bd = b.data.date instanceof Date ? b.data.date : new Date(b.data.date);
+    return bd.valueOf() - ad.valueOf();
+  })
+  .slice(0, 3);
+
+const vocabPosts = posts.filter((p) => /英语/.test((p.data.categories || []).join(','))).length;
 ---
 
 <BaseLayout title={title} description={description}>
-  <div class="container-page py-12">
-    <div class="note-page">
-      <h1 class="font-hand text-3xl md:text-4xl text-accent mb-2">近况</h1>
-      <p class="text-sm text-[var(--color-text-secondary)] mb-10">
-        一个流动的便签页：最近在做、在学、在玩什么。
-      </p>
+  <PageHero
+    eyebrow="Now"
+    title="近况"
+    subtitle="一个流动的便签页：最近在写什么、在学什么、在折腾什么。"
+    stats={[
+      { label: '篇笔记', value: posts.length },
+      { label: '篇英语笔记', value: vocabPosts },
+    ]}
+  />
 
-      <section class="mb-10">
-        <h2 class="font-bold text-lg text-[var(--color-text)] mb-4 flex items-center gap-2">
-          <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>最近在做
-        </h2>
-        <ul class="space-y-3">
-          <li class="flex gap-3 text-[var(--color-text-secondary)]">
-            <span class="font-hand text-accent">✎</span>
-            <!-- TODO: 用户补充 -->
-            <span>这里写正在进行的项目或任务。</span>
+  <div class="container-page pb-16">
+    <div class="now-page">
+      <div class="now-col">
+      <section class="now-section">
+        <h2 class="now-title">最近在写</h2>
+        <ul class="now-list">
+          {latest.map((post) => {
+            const d = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
+            return (
+              <li>
+                <a href={`${base}/posts/${post.slug.replace(/\//g, '-')}`} class="now-link">
+                  <span class="now-date">{format(d, 'M月d日', { locale: zhCN })}</span>
+                  <span class="now-text">{post.data.title}</span>
+                  <span class="now-arrow" aria-hidden="true">→</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      </div>
+
+      <div class="now-col">
+      <section class="now-section">
+        <h2 class="now-title">最近在学</h2>
+        <ul class="now-list">
+          <li>
+            <a href={`${base}/categories/${encodeURIComponent('英语学习')}`} class="now-link">
+              <span class="now-date">英语</span>
+              <span class="now-text">考研单词表一篇篇过，边看边用「生词本」摘出来</span>
+              <span class="now-arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a href={`${base}/review/`} class="now-link">
+              <span class="now-date">复习</span>
+              <span class="now-text">间隔重复卡片：1 / 2 / 4 / 7 / 15 天自动排期</span>
+              <span class="now-arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a href={`${base}/stats/`} class="now-link">
+              <span class="now-date">看板</span>
+              <span class="now-text">看看这周记住了多少、连续打卡几天</span>
+              <span class="now-arrow" aria-hidden="true">→</span>
+            </a>
           </li>
         </ul>
       </section>
 
-      <section class="mb-10">
-        <h2 class="font-bold text-lg text-[var(--color-text)] mb-4 flex items-center gap-2">
-          <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>最近在学
-        </h2>
-        <ul class="space-y-3">
-          <li class="flex gap-3 text-[var(--color-text-secondary)]">
-            <span class="font-hand text-accent">✎</span>
-            <!-- TODO: 用户补充 -->
-            <span>这里写正在学习的主题或课程。</span>
+      <section class="now-section">
+        <h2 class="now-title">最近在折腾</h2>
+        <ul class="now-list">
+          <li>
+            <a href={`${base}/tools/`} class="now-link">
+              <span class="now-date">工具箱</span>
+              <span class="now-text">纯浏览器本地运行的小工具，越攒越多</span>
+              <span class="now-arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a href={`${base}/timeline/`} class="now-link">
+              <span class="now-date">博客</span>
+              <span class="now-text">把便签本的排版、目录和阅读体验再磨一磨</span>
+              <span class="now-arrow" aria-hidden="true">→</span>
+            </a>
           </li>
         </ul>
       </section>
 
-      <section class="mb-10">
-        <h2 class="font-bold text-lg text-[var(--color-text)] mb-4 flex items-center gap-2">
-          <span class="w-1 h-5 rounded bg-[var(--color-accent)]"></span>最近在玩
-        </h2>
-        <ul class="space-y-3">
-          <li class="flex gap-3 text-[var(--color-text-secondary)]">
-            <span class="font-hand text-accent">✎</span>
-            <!-- TODO: 用户补充 -->
-            <span>这里写业余在玩的东西。</span>
-          </li>
-        </ul>
-      </section>
-
-      <p class="text-xs text-[var(--color-text-secondary)] border-t border-dashed border-[var(--color-border)] pt-4">
-        最后更新：2026-12
-      </p>
+      <p class="now-foot">这一页会随手更新，不追求完整。</p>
+      </div>
     </div>
   </div>
 </BaseLayout>
 
 <style>
-  .note-page {
-    max-width: var(--content-width);
+  .now-page {
+    max-width: 1040px;
     margin-inline: auto;
+    display: grid;
+    gap: 0;
+  }
+
+  @media (min-width: 900px) {
+    .now-page {
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 2.5rem;
+      align-items: start;
+    }
+  }
+
+  .now-col {
+    min-width: 0;
+  }
+
+  .now-section {
+    margin-bottom: 2.5rem;
+  }
+
+  .now-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+  }
+
+  .now-title::before {
+    content: '';
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--color-accent);
+  }
+
+  .now-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .now-link {
+    display: flex;
+    align-items: baseline;
+    gap: 0.85rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    text-decoration: none;
+    color: var(--color-text);
+    background: var(--color-surface);
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .now-link:hover {
+    border-color: var(--color-accent);
+    transform: translateX(3px);
+  }
+
+  .now-date {
+    flex-shrink: 0;
+    min-width: 3.2rem;
+    font-size: 1.02rem;
+    color: var(--color-accent);
+  }
+
+  .now-text {
+    flex: 1;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+  }
+
+  .now-arrow {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+    opacity: 0.6;
+  }
+
+  .now-foot {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    border-top: 1px dashed var(--color-border);
+    padding-top: 1rem;
   }
 </style>

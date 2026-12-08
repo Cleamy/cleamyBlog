@@ -1,0 +1,183 @@
+---
+// 统一的页面头部：便签卡片 + 浮动便签装饰 + 标题/副标题/统计
+interface Stat {
+  label: string;
+  value: string | number;
+}
+
+const {
+  eyebrow = '',
+  title,
+  subtitle = '',
+  stats = [] as Stat[],
+  icon = '✎',
+} = Astro.props;
+---
+
+<section class="page-hero container-page">
+  <div class="page-hero-card">
+    <div class="page-hero-deco" aria-hidden="true">
+      <span class="ph-note ph-note-1"></span>
+      <span class="ph-note ph-note-2"></span>
+      <span class="ph-note ph-note-3"></span>
+    </div>
+
+    <div class="page-hero-body">
+      {eyebrow && <p class="page-hero-eyebrow">{icon} {eyebrow}</p>}
+      <h1 class="page-hero-title"><span class="hand-underline">{title}</span></h1>
+      {subtitle && <p class="page-hero-sub">{subtitle}</p>}
+
+      {stats.length > 0 && (
+        <dl class="page-hero-stats">
+          {stats.map((s) => (
+            <div class="page-hero-stat">
+              <dd>{s.value}</dd>
+              <dt>{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <div class="page-hero-extra"><slot /></div>
+    </div>
+  </div>
+</section>
+
+<style is:global>
+  .page-hero {
+    padding-top: 2.5rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .page-hero-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    border: 1px solid var(--color-border);
+    background:
+      radial-gradient(120% 130% at 100% 0%, color-mix(in srgb, var(--color-accent) 12%, transparent) 0%, transparent 58%),
+      var(--color-surface);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.05), 10px 12px 28px rgba(0, 0, 0, 0.06);
+    padding: 2rem 1.5rem;
+  }
+
+  @media (min-width: 768px) {
+    .page-hero-card {
+      padding: 2.75rem 3rem;
+    }
+  }
+
+  .page-hero-body {
+    position: relative;
+    z-index: 1;
+    max-width: 46rem;
+  }
+
+  .page-hero-eyebrow {
+    font-family: 'Caveat', cursive;
+    font-size: 1.25rem;
+    color: var(--color-accent);
+    margin-bottom: 0.35rem;
+  }
+
+  .page-hero-title {
+    font-size: clamp(1.9rem, 4.2vw, 3rem);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .page-hero-sub {
+    margin-top: 0.9rem;
+    font-size: 1.02rem;
+    line-height: 1.7;
+    color: var(--color-text-secondary);
+  }
+
+  .page-hero-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2.25rem;
+    margin-top: 1.5rem;
+  }
+
+  .page-hero-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .page-hero-stat dd {
+    font-family: 'Caveat', cursive;
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--color-accent);
+  }
+
+  .page-hero-stat dt {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  .page-hero-extra:not(:empty) {
+    margin-top: 1.5rem;
+  }
+
+  /* 浮动便签装饰 */
+  .page-hero-deco span {
+    position: absolute;
+    border-radius: 10px;
+    box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.1);
+    animation: phFloat 9s ease-in-out infinite;
+  }
+
+  .ph-note-1 {
+    width: 120px;
+    height: 120px;
+    right: -26px;
+    top: -28px;
+    background: #fef3c7;
+    rotate: 8deg;
+  }
+
+  .ph-note-2 {
+    width: 74px;
+    height: 74px;
+    right: 104px;
+    top: 30px;
+    background: #fce7f3;
+    rotate: -10deg;
+    animation-delay: -3s;
+  }
+
+  .ph-note-3 {
+    width: 56px;
+    height: 56px;
+    right: 44px;
+    bottom: -16px;
+    background: #dbeafe;
+    rotate: 14deg;
+    animation-delay: -6s;
+  }
+
+  .dark .page-hero-deco span {
+    opacity: 0.22;
+  }
+
+  @media (max-width: 767px) {
+    .ph-note-2,
+    .ph-note-3 {
+      display: none;
+    }
+  }
+
+  @keyframes phFloat {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-hero-deco span {
+      animation: none;
+    }
+  }
+</style>

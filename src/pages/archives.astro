@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 import { getCollection } from 'astro:content';
 import { format } from 'date-fns';
 
@@ -81,14 +82,19 @@ const spanYears = years.length ? `${years[0]} – ${years[years.length - 1]}` : 
 ---
 
 <BaseLayout title="归档" description="所有文章时间轴">
-  <div class="container-page py-12">
+  <PageHero
+    eyebrow="Archive"
+    title="归档"
+    subtitle="把每一篇按时间排好，像翻一本写满的便签本。"
+    stats={[
+      { label: '篇笔记', value: totalPosts },
+      { label: '天最长连续', value: bestStreak },
+      { label: '篇最高产', value: bestMonth ? bestMonth[1] : 0 },
+    ]}
+  />
+
+  <div class="container-page pb-12">
     <div class="heatmap-wrapper mb-12">
-      <div class="heatmap-stats flex flex-wrap gap-x-8 gap-y-2 mb-4 text-sm">
-        <div><span class="font-hand text-xl text-accent leading-none">{totalPosts}</span> <span class="text-[var(--color-text-secondary)]">篇</span></div>
-        <div><span class="font-hand text-xl text-accent leading-none">{bestStreak}</span> <span class="text-[var(--color-text-secondary)]">天最长连续</span></div>
-        <div><span class="font-hand text-xl text-accent leading-none">{bestMonth ? bestMonth[1] : 0}</span> <span class="text-[var(--color-text-secondary)]">篇最高产（{bestMonth ? bestMonth[0] : '—'}）</span></div>
-        <div><span class="text-[var(--color-text-secondary)]">跨度 {spanYears}</span></div>
-      </div>
       <div class="heatmap-scroll overflow-x-auto">
         <div class="heatmap-grid">
           {weeks.map((week) => (
@@ -111,17 +117,6 @@ const spanYears = years.length ? `${years[0]} – ${years[years.length - 1]}` : 
         ))}
         <span>多</span>
       </div>
-    </div>
-
-    <div class="mb-12 text-center">
-      <div class="inline-block relative mb-4">
-        <div class="absolute -inset-3 bg-sticky-green rotate-1 rounded-lg opacity-80" style="z-index:-1;"></div>
-        <span class="font-hand text-accent text-lg">Archive</span>
-      </div>
-      <h1 class="text-4xl md:text-5xl font-bold mb-3">
-        <span class="hand-underline">时间轴</span>
-      </h1>
-      <p class="text-[var(--color-text-secondary)] font-hand text-xl">${totalPosts} 篇便签，持续更新中</p>
     </div>
 
     <div class="relative max-w-3xl mx-auto">

@@ -292,7 +292,13 @@ const base = import.meta.env.BASE_URL;
         toolbar.appendChild(cardLink);
         toolbar.appendChild(exportBtn);
         toolbar.appendChild(resetBtn);
-        table.parentNode.insertBefore(toolbar, table);
+        // 表格可能已被包进 .table-scroll，工具栏要放在滚动容器外面
+        var host = table.parentNode;
+        if (host && host.classList && host.classList.contains('table-scroll')) {
+          host.parentNode.insertBefore(toolbar, host);
+        } else {
+          host.insertBefore(toolbar, table);
+        }
         updateProgress();
       });
     }

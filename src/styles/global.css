@@ -378,13 +378,17 @@
   display: block;
 }
 
+.prose-blog .table-scroll {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
 .prose-blog table {
   width: 100%;
-  margin: 1.5rem 0;
+  min-width: 460px;
   border-collapse: collapse;
   font-size: 15px;
-  display: block;
-  overflow-x: auto;
 }
 .prose-blog th,
 .prose-blog td {
@@ -984,26 +988,8 @@
   fill: var(--hero-bg, #f3ecdc);
 }
 
-.note-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 0.25s;
-}
-/* 瀑布流高低差：大卡内容区更高，形成参差 */
-.note-card > div {
-  padding: 16px 18px;
-}
-.note-card.card-tall > div {
-  padding: 26px 22px;
-}
-.note-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--color-accent);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-}
+/* 文章卡片样式见 components/PostCard.astro（.note-card） */
+
 
 .zhiyu-card {
   background: var(--color-surface);

@@ -97,6 +97,17 @@ const rssURL = new URL(`${base}rss.xml`, siteUrl).href;
         els.forEach((el) => io.observe(el));
       })();
 
+      // 宽表格包一层滚动容器，避免撑破正文（表格本身保持 table 布局才能占满宽度）
+      (function() {
+        document.querySelectorAll('.prose-blog table').forEach(function(table) {
+          if (table.parentElement && table.parentElement.classList.contains('table-scroll')) return;
+          const wrap = document.createElement('div');
+          wrap.className = 'table-scroll';
+          table.parentNode.insertBefore(wrap, table);
+          wrap.appendChild(table);
+        });
+      })();
+
       (function() {
         const pres = document.querySelectorAll('.prose-blog pre, .prose-blog pre.astro-code');
         pres.forEach(function(pre) {

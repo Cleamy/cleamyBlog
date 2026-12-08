@@ -1,5 +1,6 @@
 ﻿---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/PageHero.astro';
 import { getCollection } from 'astro:content';
 
 const blog = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
@@ -20,19 +21,15 @@ const description = '所有文章标签';
 ---
 
 <BaseLayout title={title} description={description}>
-  <div class="container-page py-12">
-    <div class="mb-12 text-center">
-      <div class="inline-block relative mb-4">
-        <div class="absolute -inset-3 bg-sticky-pink rotate-2 rounded-lg opacity-80" style="z-index:-1;"></div>
-        <span class="font-hand text-accent text-lg">Tags</span>
-      </div>
-      <h1 class="text-4xl md:text-5xl font-bold mb-3">
-        <span class="hand-underline">所有标签</span>
-      </h1>
-      <p class="text-[var(--color-text-secondary)] font-hand text-xl">共 ${sortedTags.length} 个标签</p>
-    </div>
+  <PageHero
+    eyebrow="Tags"
+    title="所有标签"
+    subtitle="标签是按主题生长的线索。字号越大，说明这个主题收录的文章越多。"
+    stats={[{ label: '个标签', value: sortedTags.length }]}
+  />
 
-    <div class="paper-card p-8">
+  <div class="container-page pb-16">
+<div class="paper-card p-8">
       <div class="flex flex-wrap gap-3 justify-center">
         {sortedTags.map(([tag, count]) => {
           const scale = 0.9 + (count / maxCount) * 0.3;
@@ -44,7 +41,7 @@ const description = '所有文章标签';
               style={`font-size: ${fontSize};`}
             >
               <span class="font-mono text-accent group-hover:underline">#${tag}</span>
-              <span class="font-hand text-[var(--color-text-secondary)] text-sm opacity-70">${count}</span>
+              <span class="font-hand text-[var(--color-text-secondary)] text-sm opacity-70">{count}</span>
             </a>
           );
         })}

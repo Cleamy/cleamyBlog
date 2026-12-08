@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
 import { photos } from '../data/photos';
 
 const title = '相册';
@@ -9,18 +10,19 @@ const categories = [...new Set(photos.map((p) => p.category))];
 ---
 
 <BaseLayout title={title} description={description} canonical={`${base}/gallery/`}>
-  <section class="container-page pt-14 md:pt-20 pb-8">
-    <p class="font-hand text-xl text-accent mb-1">✎ Gallery</p>
-    <h1 class="text-3xl md:text-5xl font-bold">相册</h1>
-    <p class="text-[var(--color-text-secondary)] mt-2">便签、手账、笔记的随手拍。点击图片全屏查看。</p>
-
-    <nav class="flex flex-wrap gap-2 mt-5">
+  <PageHero
+    eyebrow="Gallery"
+    title="相册"
+    subtitle="便签、手账、笔记的随手拍。点击图片全屏查看。"
+    stats={[{ label: '张照片', value: photos.length }]}
+  >
+    <nav class="flex flex-wrap gap-2">
       <button class="tool-btn filter-btn active" data-filter="all">全部（{photos.length}）</button>
       {categories.map((c) => (
         <button class="tool-btn filter-btn" data-filter={c}>{c}（{photos.filter((p) => p.category === c).length}）</button>
       ))}
     </nav>
-  </section>
+  </PageHero>
 
   <section class="container-page pb-20">
     <div id="photoGrid" class="columns-1 sm:columns-2 lg:columns-3 gap-4 [column-fill:_balance]">

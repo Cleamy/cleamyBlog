@@ -1,0 +1,188 @@
+---
+// 首页右侧的动态便签插画：纸页上的字一行行写出来，便签围绕它轻轻浮动。
+// 纯 CSS 动画，无外部资源；prefers-reduced-motion 下自动静止。
+---
+
+<div class="hero-art" aria-hidden="true">
+  <div class="ha-card">
+    <span class="ha-tape"></span>
+    <div class="ha-head">
+      <span class="ha-dot"></span>
+      <span class="ha-title">今天的一页</span>
+    </div>
+    <span class="ha-line ha-l1"></span>
+    <span class="ha-line ha-l2"></span>
+    <span class="ha-line ha-l3"></span>
+    <span class="ha-line ha-l4"></span>
+    <span class="ha-line ha-l5"></span>
+    <span class="ha-check">✓ 已记 3 页</span>
+  </div>
+
+  <div class="ha-note ha-yellow"><span>单词</span></div>
+  <div class="ha-note ha-pink"><span>灵感</span></div>
+  <div class="ha-note ha-blue"><span>代码</span></div>
+  <div class="ha-note ha-green"><span>阅读</span></div>
+</div>
+
+<style is:global>
+  .hero-art {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    aspect-ratio: 1 / 1;
+    margin-inline: auto;
+    animation: haBob 8s ease-in-out infinite;
+  }
+
+  /* 中央纸页 */
+  .ha-card {
+    position: absolute;
+    inset: 17% 9% 20% 13%;
+    padding: 1.4rem 1.5rem;
+    border-radius: 18px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.05), 12px 14px 30px rgba(0, 0, 0, 0.08);
+    rotate: -2deg;
+    overflow: hidden;
+  }
+
+  .ha-tape {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    width: 84px;
+    height: 24px;
+    translate: -50% 0;
+    rotate: -3deg;
+    background: rgba(253, 224, 71, 0.55);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  }
+
+  .ha-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.1rem;
+  }
+
+  .ha-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--color-accent);
+  }
+
+  .ha-title {
+    font-family: 'Caveat', cursive;
+    font-size: 1.35rem;
+    color: var(--color-accent);
+  }
+
+  /* 一行行“写出来”的横线 */
+  .ha-line {
+    display: block;
+    height: 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-text) 15%, transparent);
+    margin-bottom: 20px;
+    transform-origin: left center;
+    animation: haWrite 6s ease-in-out infinite;
+  }
+
+  .ha-l1 { width: 88%; animation-delay: 0s; }
+  .ha-l2 { width: 70%; animation-delay: 0.45s; }
+  .ha-l3 { width: 80%; animation-delay: 0.9s; }
+  .ha-l4 { width: 58%; animation-delay: 1.35s; }
+  .ha-l5 { width: 66%; animation-delay: 1.8s; }
+
+  .ha-check {
+    position: absolute;
+    right: 1.2rem;
+    bottom: 1.1rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    border: 1px dashed var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    font-size: 12px;
+    color: var(--color-accent);
+    animation: haPop 6s ease-in-out infinite;
+  }
+
+  /* 四周浮动的小便签 */
+  .ha-note {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 10px rgba(0, 0, 0, 0.12);
+    font-family: 'Caveat', cursive;
+    font-size: 1.35rem;
+    color: #6b5232;
+    animation: haFloat 7s ease-in-out infinite;
+  }
+
+  .ha-yellow { top: 0; left: 4%; background: #fef3c7; rotate: -8deg; }
+  .ha-pink { top: 6%; right: 0; background: #fce7f3; rotate: 9deg; animation-delay: -2s; }
+  .ha-blue { bottom: 2%; left: 0; background: #dbeafe; rotate: 7deg; animation-delay: -4s; }
+  .ha-green { bottom: 0; right: 6%; background: #dcfce7; rotate: -6deg; animation-delay: -1s; }
+
+  .dark .ha-note {
+    color: #3d3a32;
+    opacity: 0.9;
+  }
+
+  @keyframes haBob {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -8px; }
+  }
+
+  @keyframes haFloat {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -14px; }
+  }
+
+  @keyframes haWrite {
+    0%, 6% { transform: scaleX(0); }
+    22%, 78% { transform: scaleX(1); }
+    92%, 100% { transform: scaleX(0); }
+  }
+
+  @keyframes haPop {
+    0%, 70% { scale: 0.6; opacity: 0; }
+    80%, 92% { scale: 1; opacity: 1; }
+    100% { scale: 0.6; opacity: 0; }
+  }
+
+  @media (max-width: 1023px) {
+    .hero-art {
+      max-width: 320px;
+      margin-top: 2rem;
+    }
+
+    .ha-note {
+      width: 76px;
+      height: 76px;
+      font-size: 1.1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-art,
+    .hero-art * {
+      animation: none !important;
+    }
+
+    .ha-line {
+      transform: scaleX(1);
+    }
+
+    .ha-check {
+      scale: 1;
+      opacity: 1;
+    }
+  }
+</style>

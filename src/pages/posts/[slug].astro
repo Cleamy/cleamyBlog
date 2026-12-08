@@ -82,72 +82,58 @@ const jsonLd = {
 const tocHeadings = (headings || []).filter((h) => h.depth >= 2 && h.depth <= 3);
 const tagPalette = ['#e8dcc0', '#cbd9c3', '#c5d3e0', '#e2c9c9', '#d5cce4', '#ead6c2'];
 const wrapperClass = tocHeadings.length > 0
-  ? 'mx-auto w-full max-w-[1000px] px-5 grid lg:grid-cols-[clamp(180px,20%,240px)_minmax(0,1fr)] gap-8 lg:gap-10'
-  : 'mx-auto w-full max-w-[860px] px-5';
+  ? 'mx-auto w-full max-w-[1040px] px-5 pt-6 grid lg:grid-cols-[clamp(180px,20%,240px)_minmax(0,1fr)] gap-8 lg:gap-10 items-start'
+  : 'mx-auto w-full max-w-[860px] px-5 pt-6';
 ---
 
 <BaseLayout title={post.data.title} description={post.data.description} inArticle ogType="article" canonical={canonical} jsonLd={jsonLd}>
   <div id="progressBar" class="progress-bar" style="width:0%;"></div>
 
   <div class={wrapperClass}>
-    <Toc headings={tocHeadings} variant="sticky" />
+    {tocHeadings.length > 0 && <Toc headings={tocHeadings} variant="sticky" />}
 
-    <article class="toc-note-card px-5 py-10 md:px-8 md:py-14 pt-12">
+    <article class="toc-note-card article-card">
       <span class="tape"></span>
 
       <ArticleAi />
 
-      <nav class="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] mb-6 flex-wrap">
-        <a href={`${base}/`} data-zh="首页" data-en="Home" class="hover:text-accent transition-colors">首页</a>
-        <span class="opacity-40">/</span>
-        <a href={`${base}/posts`} data-zh="BLOG" data-en="Posts" class="hover:text-accent transition-colors">BLOG</a>
+      <nav class="article-crumb">
+        <a href={`${base}/`} data-zh="首页" data-en="Home">首页</a>
+        <span class="crumb-sep">/</span>
+        <a href={`${base}/posts`} data-zh="文章" data-en="Posts">文章</a>
         {(post.data.categories || []).slice(0, 1).map((cat) => (
           <>
-            <span class="opacity-40">/</span>
-            <a href={`/categories/${encodeURIComponent(cat)}`} class="hover:text-accent transition-colors">{cat}</a>
+            <span class="crumb-sep">/</span>
+            <a href={`${base}/categories/${encodeURIComponent(cat)}`}>{cat}</a>
           </>
         ))}
-        <span class="opacity-40">/</span>
-        <span class="text-[var(--color-text)]">正文</span>
       </nav>
 
-      <header class="mb-10">
-        <div class="article-date-chip">
-          <span>✎ {formattedDate}</span>
+      <header class="article-head">
+        <div class="article-meta">
+          <span class="article-date-chip">✎ {formattedDate}</span>
+          <span class="article-meta-item">☕ 约 {readingTime} 分钟</span>
+          <span class="article-meta-item">{wordCount} 字</span>
         </div>
-        <p class="reading-time mt-2 text-[15px] text-[var(--color-text-secondary)]">
-          <span data-zh={`约 ${readingTime} 分钟阅读`} data-en={`约 ${readingTime} min read`}>约 {readingTime} 分钟阅读</span>
-          <span class="reading-meta">· {wordCount} 字</span>
-        </p>
-      </header>
 
-        <h1 class="text-3xl md:text-4xl font-hand leading-tight mb-5 text-[var(--color-text)]">
+        <h1 class="article-title">
           <span class="hand-underline">{post.data.title}</span>
         </h1>
 
-        {post.data.description && (
-          <p class="text-lg text-[var(--color-text-secondary)] leading-relaxed border-l-2 border-dashed border-[var(--color-accent)] pl-4">
-            {post.data.description}
-          </p>
-        )}
+        {post.data.description && <p class="article-desc">{post.data.description}</p>}
 
-        <div class="mt-5 flex items-center gap-2 flex-wrap">
+        <div class="article-tags">
           {(post.data.categories || []).map((cat, i) => (
             <a
-              href={`/categories/${encodeURIComponent(cat)}`}
-              class="tag-chip inline-flex items-center gap-1 px-3 py-1 text-sm"
+              href={`${base}/categories/${encodeURIComponent(cat)}`}
+              class="tag-chip"
               style={`background: ${tagPalette[i % tagPalette.length]}55; border-color: ${tagPalette[i % tagPalette.length]}; color: var(--color-text)`}
             >
-              📁 {cat}
+              分类 · {cat}
             </a>
           ))}
           {(post.data.tags || []).map((tag) => (
-            <a
-              href={`/tags/${encodeURIComponent(tag)}`}
-              class="text-sm text-[var(--color-text-secondary)] hover:text-accent transition-colors"
-            >
-              #{tag}
-            </a>
+            <a href={`${base}/tags/${encodeURIComponent(tag)}`} class="article-tag">#{tag}</a>
           ))}
         </div>
       </header>
@@ -159,44 +145,49 @@ const wrapperClass = tocHeadings.length > 0
 
       <VocabEnhance slug={slug} />
 
-      <div class="mt-16 pt-8 border-t-2 border-dashed border-[var(--color-border)]">
-        <button
-          id="copyLink"
-          class="text-sm text-[var(--color-text-secondary)] hover:text-accent transition-colors inline-flex items-center gap-2"
-        >
+      <div class="article-actions">
+        <button id="copyLink" class="article-action" type="button">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
           </svg>
           <span id="copyLinkText">复制链接</span>
         </button>
+        <a class="article-action" href={`${base}/posts`}>← 回到文章列表</a>
+        <span class="article-actions-hint">按 ← → 翻上一篇 / 下一篇</span>
       </div>
 
-      <nav class="mt-10 grid md:grid-cols-2 gap-4">
+      <nav class="post-nav">
         {prev ? (
-          <a id="postPrev" href={`${base}/posts/${prevSlug}`} class="zhiyu-card group p-5">
-            <div class="text-xs text-[var(--color-text-secondary)] mb-1">← 上一篇</div>
-            <div class="font-medium group-hover:text-accent transition-colors line-clamp-2">{prev.data.title}</div>
+          <a id="postPrev" class="post-nav-card" href={`${base}/posts/${prevSlug}`}>
+            <span class="post-nav-arrow" aria-hidden="true">←</span>
+            <span class="post-nav-body">
+              <span class="post-nav-label">上一篇</span>
+              <span class="post-nav-title">{prev.data.title}</span>
+            </span>
           </a>
-        ) : <div></div>}
+        ) : <span></span>}
         {next ? (
-          <a id="postNext" href={`${base}/posts/${nextSlug}`} class="zhiyu-card group p-5 md:text-right">
-            <div class="text-xs text-[var(--color-text-secondary)] mb-1">下一篇 →</div>
-            <div class="font-medium group-hover:text-accent transition-colors line-clamp-2">{next.data.title}</div>
+          <a id="postNext" class="post-nav-card next" href={`${base}/posts/${nextSlug}`}>
+            <span class="post-nav-body">
+              <span class="post-nav-label">下一篇</span>
+              <span class="post-nav-title">{next.data.title}</span>
+            </span>
+            <span class="post-nav-arrow" aria-hidden="true">→</span>
           </a>
-        ) : <div></div>}
+        ) : <span></span>}
       </nav>
 
       {related.length > 0 && (
-        <section class="mt-12">
-          <h2 class="font-hand text-2xl text-accent mb-5">相关文章</h2>
-          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section class="related-block">
+          <h2 class="related-title">相关文章</h2>
+          <div class="related-grid">
             {related.map((r) => {
               const rSlug = r.slug.replace(/\//g, '-');
               const rDate = r.data.date instanceof Date ? r.data.date : new Date(r.data.date);
               return (
-                <a href={`${base}/posts/${rSlug}`} class="zhiyu-card p-4 block">
-                  <div class="text-xs text-[var(--color-text-secondary)] mb-1">{format(rDate, 'yyyy年M月')}</div>
-                  <div class="text-sm font-medium group-hover:text-accent transition-colors line-clamp-2">{r.data.title}</div>
+                <a href={`${base}/posts/${rSlug}`} class="related-card">
+                  <span class="related-date">{format(rDate, 'yyyy年M月')}</span>
+                  <span class="related-name">{r.data.title}</span>
                 </a>
               );
             })}
@@ -204,14 +195,14 @@ const wrapperClass = tocHeadings.length > 0
         </section>
       )}
 
-      <div class="mt-12">
+      <div class="article-giscus">
         <Giscus />
       </div>
     </article>
   </div>
 
   <div class="fab-group">
-    <Toc headings={tocHeadings} variant="drawer" />
+    {tocHeadings.length > 0 && <Toc headings={tocHeadings} variant="drawer" />}
     <BackToTop />
   </div>
 
@@ -250,15 +241,259 @@ const wrapperClass = tocHeadings.length > 0
 </BaseLayout>
 
 <style>
-  .reading-time {
+  .article-card {
+    position: relative;
+    padding: 2.5rem 1.25rem 3rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  @media (min-width: 768px) {
+    .article-card {
+      padding: 3rem 2.5rem 3.5rem;
+    }
+  }
+
+  /* 面包屑 */
+  .article-crumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin-bottom: 1.5rem;
+  }
+
+  .article-crumb a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .article-crumb a:hover {
+    color: var(--color-accent);
+  }
+
+  .crumb-sep {
+    opacity: 0.4;
+  }
+
+  /* 文章头部 */
+  .article-head {
+    margin-bottom: 2rem;
+    padding-bottom: 1.75rem;
+    border-bottom: 2px dashed var(--color-border);
+  }
+
+  .article-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    margin-bottom: 1.1rem;
+  }
+
+  .article-meta-item {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+  }
+
+  .article-title {
+    font-size: clamp(1.7rem, 4.6vw, 2.6rem);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  .article-desc {
+    margin-top: 1rem;
+    font-size: 1.02rem;
+    line-height: 1.75;
+    color: var(--color-text-secondary);
+    border-left: 3px dashed var(--color-accent);
+    padding-left: 0.9rem;
+  }
+
+  .article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .article-tags .tag-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    font-size: 13px;
+    text-decoration: none;
+  }
+
+  .article-tag {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .article-tag:hover {
+    color: var(--color-accent);
+  }
+
+  /* 底部操作条 */
+  .article-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 3.5rem;
+    padding-top: 1.5rem;
+    border-top: 2px dashed var(--color-border);
+  }
+
+  .article-action {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    padding: 0.4rem 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
   }
 
-  .reading-meta {
-    font-size: 13px;
+  .article-action:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .article-actions-hint {
+    margin-left: auto;
+    font-size: 12px;
     color: var(--color-text-secondary);
-    opacity: 0.75;
+    opacity: 0.7;
+  }
+
+  /* 上一篇 / 下一篇 */
+  .post-nav {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+  }
+
+  @media (min-width: 768px) {
+    .post-nav {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .post-nav-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    text-decoration: none;
+    color: var(--color-text);
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+
+  .post-nav-card:hover {
+    border-color: var(--color-accent);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+  }
+
+  .post-nav-card.next {
+    text-align: right;
+    justify-content: flex-end;
+  }
+
+  .post-nav-arrow {
+    font-size: 18px;
+    color: var(--color-accent);
+    flex-shrink: 0;
+  }
+
+  .post-nav-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .post-nav-label {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+  }
+
+  .post-nav-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* 相关文章 */
+  .related-block {
+    margin-top: 2.5rem;
+  }
+
+  .related-title {
+    font-family: 'Caveat', cursive;
+    font-size: 1.5rem;
+    color: var(--color-accent);
+    margin-bottom: 1rem;
+  }
+
+  .related-grid {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .related-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .related-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.85rem 1rem;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    text-decoration: none;
+    color: var(--color-text);
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .related-card:hover {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  }
+
+  .related-date {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+  }
+
+  .related-name {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .article-giscus {
+    margin-top: 2.5rem;
   }
 </style>
