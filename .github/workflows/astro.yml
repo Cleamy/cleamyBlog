@@ -26,6 +26,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
 
       - name: Setup Pages
         id: pages
@@ -33,8 +34,16 @@ jobs:
 
       - name: Install and Build
         run: |
+<<<<<<< HEAD
           npm install --legacy-peer-deps
           npm run build
+=======
+          npm install --legacy-peer-deps --include=optional
+          npm install @rollup/rollup-linux-x64-gnu --no-save --force
+          npx --no-install astro build
+        env:
+          PAGES_BASE: ''
+>>>>>>> 3b268db76e049e4c990dd49947bfa1685eb7cc1c
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
