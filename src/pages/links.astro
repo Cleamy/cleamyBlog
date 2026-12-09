@@ -7,7 +7,15 @@ const title = '书签';
 const description = 'Cleamy 的常用书签导航：开发、设计、文档、学习资源，一处收录。';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const categories = [...new Set(bookmarks.map((b) => b.category))];
-const searchable = (b) => [b.name, b.desc, b.category].join(' ').toLowerCase();
+const byCategory = (cat) => bookmarks.filter((b) => b.category === cat);
+const searchable = (b) => [b.name, b.desc, b.category, b.url].join(' ').toLowerCase();
+const host = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
 ---
 
 <BaseLayout title={title} description={description} canonical={`${base}/links/`}>
@@ -17,35 +25,48 @@ const searchable = (b) => [b.name, b.desc, b.category].join(' ').toLowerCase();
     subtitle="我常用的站点，都在这里了。开发、设计、文档、学习资源，一处收录。"
     stats={[{ label: '个站点', value: bookmarks.length }, { label: '个分组', value: categories.length }]}
   >
-    <div class="max-w-md">
-      <input id="bmSearch" type="search" placeholder="搜索书签" class="tool-input" />
+    <div class="max-w-xl">
+      <input
+        id="bmSearch"
+        type="search"
+        placeholder="搜索书签（名称 / 描述 / 网址）　按 / 聚焦"
+        class="tool-input"
+      />
+      <div class="tool-chips" id="bmChips" role="tablist" aria-label="按分类筛选">
+        <button type="button" class="tool-chip active" data-cat="" role="tab" aria-selected="true">全部</button>
+        <button type="button" class="tool-chip" data-cat="__fav" role="tab" aria-selected="false">★ 收藏</button>
+        {categories.map((cat) => (
+          <button type="button" class="tool-chip" data-cat={cat} role="tab" aria-selected="false">{cat}</button>
+        ))}
+      </div>
     </div>
   </PageHero>
 
   <section class="container-page pb-20">
     {categories.map((cat) => (
       <section class="mb-10" data-category={cat}>
-        <h2 class="font-hand text-2xl text-accent mb-4">{cat}</h2>
+        <div class="flex items-baseline justify-between mb-4">
+          <h2 class="font-hand text-2xl text-accent">{cat}</h2>
+          <span class="text-xs text-[var(--color-text-secondary)]">{byCategory(cat).length} 个站点</span>
+        </div>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {bookmarks.filter((b) => b.category === cat).map((b) => (
-            <a
-              href={b.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="paper-card p-4 bookmark-card"
-              data-search={searchable(b)}
-            >
-              <div class="flex items-start gap-3">
-                {b.icon && <span class="text-xl">{b.icon}</span>}
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-sm truncate">{b.name}</span>
-                    <svg class="w-3 h-3 text-[var(--color-text-secondary)] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+          {byCategory(cat).map((b) => (
+            <div class="paper-card p-4 bookmark-wrap" data-search={searchable(b)} data-cat={cat} data-key={b.url}>
+              <a href={b.url} target="_blank" rel="noopener noreferrer" class="bookmark-card block">
+                <div class="flex items-start gap-3">
+                  {b.icon && <span class="text-xl">{b.icon}</span>}
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-bold text-sm truncate">{b.name}</span>
+                      <svg class="w-3 h-3 text-[var(--color-text-secondary)] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                    </div>
+                    <p class="text-xs text-[var(--color-text-secondary)] mt-1 line-clamp-2">{b.desc}</p>
+                    <p class="text-[11px] text-[var(--color-text-secondary)] opacity-70 mt-1 truncate">{host(b.url)}</p>
                   </div>
-                  <p class="text-xs text-[var(--color-text-secondary)] mt-1 line-clamp-2">{b.desc}</p>
                 </div>
-              </div>
-            </a>
+              </a>
+              <button type="button" class="tool-fav" data-fav={b.url} aria-label="收藏书签" title="收藏">☆</button>
+            </div>
           ))}
         </div>
       </section>
@@ -53,26 +74,147 @@ const searchable = (b) => [b.name, b.desc, b.category].join(' ').toLowerCase();
     <p id="bmNone" class="hidden text-center text-[var(--color-text-secondary)] py-16">没有找到匹配的书签。</p>
   </section>
 
-  <script>
+  <script is:inline>
     const input = document.getElementById('bmSearch');
-    const cards = [...document.querySelectorAll('.bookmark-card')];
     const sections = [...document.querySelectorAll('[data-category]')];
+    const chips = [...document.querySelectorAll('.tool-chip')];
     const none = document.getElementById('bmNone');
 
-    input.addEventListener('input', () => {
+    let cat = '';
+    let favs = [];
+    try { favs = JSON.parse(localStorage.getItem('favBookmarks') || '[]'); } catch (err) {}
+
+    function paintFavs() {
+      document.querySelectorAll('[data-fav]').forEach((b) => {
+        const on = favs.includes(b.dataset.fav);
+        b.textContent = on ? '★' : '☆';
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function apply() {
       const q = input.value.trim().toLowerCase();
       let visible = 0;
       sections.forEach((s) => {
-        let n = 0;
-        s.querySelectorAll('.bookmark-card').forEach((c) => {
-          const hit = !q || c.dataset.search.includes(q);
+        let inCat = 0;
+        s.querySelectorAll('.bookmark-wrap').forEach((c) => {
+          const hitSearch = !q || c.dataset.search.includes(q);
+          const hitCat = cat === '' || (cat === '__fav' ? favs.includes(c.dataset.key) : c.dataset.cat === cat);
+          const hit = hitSearch && hitCat;
           c.style.display = hit ? '' : 'none';
-          if (hit) n++;
+          if (hit) { inCat++; visible++; }
         });
-        s.style.display = n ? '' : 'none';
-        visible += n;
+        s.style.display = inCat ? '' : 'none';
       });
       none.classList.toggle('hidden', visible > 0);
+      none.textContent = cat === '__fav' && !favs.length
+        ? '还没有收藏书签，点卡片右上角的 ☆ 就能收藏。'
+        : '没有找到匹配的书签，换个关键词试试？';
+    }
+
+    input.addEventListener('input', apply);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { input.value = ''; apply(); input.blur(); }
     });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      input.focus();
+    });
+
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        cat = chip.dataset.cat || '';
+        chips.forEach((c) => {
+          const on = c === chip;
+          c.classList.toggle('active', on);
+          c.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        apply();
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      const fav = e.target.closest('[data-fav]');
+      if (!fav) return;
+      const key = fav.dataset.fav;
+      favs = favs.includes(key) ? favs.filter((k) => k !== key) : [key, ...favs];
+      try { localStorage.setItem('favBookmarks', JSON.stringify(favs)); } catch (err) {}
+      paintFavs();
+      if (cat === '__fav') apply();
+    });
+
+    paintFavs();
+    apply();
   </script>
+
+  <style>
+    .tool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.25rem;
+    }
+
+    .tool-chip {
+      border: 1px dashed var(--color-border);
+      background: var(--color-surface);
+      color: var(--color-text-secondary);
+      font-size: 0.78rem;
+      line-height: 1;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s, background-color 0.2s;
+    }
+
+    .tool-chip:hover {
+      transform: translateY(-2px);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .tool-chip.active {
+      border-style: solid;
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .bookmark-wrap {
+      position: relative;
+    }
+
+    .bookmark-wrap .bookmark-card {
+      padding-right: 1.4rem;
+    }
+
+    .tool-fav {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.7rem;
+      border: none;
+      background: transparent;
+      font-size: 1.05rem;
+      line-height: 1;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      padding: 0.2rem;
+      transition: transform 0.2s, color 0.2s;
+    }
+
+    .tool-fav:hover {
+      transform: scale(1.25);
+      color: var(--color-accent);
+    }
+
+    .tool-fav.is-on {
+      color: var(--color-accent);
+    }
+  </style>
 </BaseLayout>

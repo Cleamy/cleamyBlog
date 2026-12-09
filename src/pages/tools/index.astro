@@ -22,13 +22,20 @@ const searchable = (t) => [t.name, t.description, ...(t.keywords || []), t.pinyi
     subtitle={`全部在浏览器本地运行的小工具，不上传任何数据。共 ${tools.length} 个，按分类整理。`}
     stats={[{ label: '个工具', value: tools.length }, { label: '个分类', value: categories.length }]}
   >
-    <div class="max-w-md">
+    <div class="max-w-xl">
       <input
         id="toolSearch"
         type="search"
-        placeholder="搜索工具（支持拼音首字母，如 sjc）"
+        placeholder="搜索工具（支持拼音首字母，如 sjc）　按 / 聚焦"
         class="tool-input"
       />
+      <div class="tool-chips" id="toolChips" role="tablist" aria-label="按分类筛选">
+        <button type="button" class="tool-chip active" data-cat="" role="tab" aria-selected="true">全部</button>
+        <button type="button" class="tool-chip" data-cat="__fav" role="tab" aria-selected="false">★ 收藏</button>
+        {categories.map((cat) => (
+          <button type="button" class="tool-chip" data-cat={cat} role="tab" aria-selected="false">{cat}</button>
+        ))}
+      </div>
     </div>
     <div id="recentTools" class="hidden pt-6">
       <h2 class="font-hand text-xl text-accent mb-3">最近使用</h2>
@@ -45,15 +52,13 @@ const searchable = (t) => [t.name, t.description, ...(t.keywords || []), t.pinyi
         </div>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {byCategory(cat).map((t) => (
-            <a
-              href={`${base}/tools/${t.slug}/`}
-              class="paper-card p-5 block tool-card"
-              data-slug={t.slug}
-              data-search={searchable(t)}
-            >
-              <div class="font-bold mb-1.5 group-hover:text-accent">{t.name}</div>
-              <p class="text-sm text-[var(--color-text-secondary)] line-clamp-2">{t.description}</p>
-            </a>
+            <div class="paper-card p-5 tool-card-wrap" data-slug={t.slug} data-cat={t.category} data-search={searchable(t)}>
+              <a href={`${base}/tools/${t.slug}/`} class="tool-card block" data-slug={t.slug}>
+                <div class="font-bold mb-1.5">{t.name}</div>
+                <p class="text-sm text-[var(--color-text-secondary)] line-clamp-2">{t.description}</p>
+              </a>
+              <button type="button" class="tool-fav" data-fav={t.slug} aria-label="收藏工具" title="收藏">☆</button>
+            </div>
           ))}
         </div>
       </section>
@@ -81,24 +86,79 @@ const searchable = (t) => [t.name, t.description, ...(t.keywords || []), t.pinyi
 
   <script is:inline define:vars={{ BASE: base, TOOLS: tools.map((t) => `${t.slug}:${t.name}`) }}>
     const input = document.getElementById('toolSearch');
-    const cards = [...document.querySelectorAll('.tool-card')];
+    const cards = [...document.querySelectorAll('.tool-card-wrap')];
     const sections = [...document.querySelectorAll('[data-category]')];
     const noResult = document.getElementById('noResult');
+    const chips = [...document.querySelectorAll('.tool-chip')];
 
-    input.addEventListener('input', () => {
+    let cat = '';
+    let favs = [];
+    try { favs = JSON.parse(localStorage.getItem('favTools') || '[]'); } catch (err) {}
+
+    function paintFavs() {
+      document.querySelectorAll('[data-fav]').forEach((b) => {
+        const on = favs.includes(b.dataset.fav);
+        b.textContent = on ? '★' : '☆';
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function apply() {
       const q = input.value.trim().toLowerCase();
       let visible = 0;
       sections.forEach((s) => {
         let inCat = 0;
-        s.querySelectorAll('.tool-card').forEach((card) => {
-          const hit = !q || card.dataset.search.includes(q);
+        s.querySelectorAll('.tool-card-wrap').forEach((card) => {
+          const hitSearch = !q || card.dataset.search.includes(q);
+          const hitCat = cat === '' || (cat === '__fav' ? favs.includes(card.dataset.slug) : card.dataset.cat === cat);
+          const hit = hitSearch && hitCat;
           card.style.display = hit ? '' : 'none';
           if (hit) { inCat++; visible++; }
         });
         s.style.display = inCat ? '' : 'none';
       });
       noResult.classList.toggle('hidden', visible > 0);
+      noResult.textContent = cat === '__fav' && !favs.length
+        ? '还没有收藏工具，点卡片右上角的 ☆ 就能收藏。'
+        : '没有找到匹配的工具，换个关键词试试？';
+    }
+
+    input.addEventListener('input', apply);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = ''; apply(); input.blur(); } });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      input.focus();
     });
+
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        cat = chip.dataset.cat || '';
+        chips.forEach((c) => {
+          const on = c === chip;
+          c.classList.toggle('active', on);
+          c.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        apply();
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      const fav = e.target.closest('[data-fav]');
+      if (!fav) return;
+      const slug = fav.dataset.fav;
+      favs = favs.includes(slug) ? favs.filter((s) => s !== slug) : [slug, ...favs];
+      try { localStorage.setItem('favTools', JSON.stringify(favs)); } catch (err) {}
+      paintFavs();
+      if (cat === '__fav') apply();
+    });
+
+    paintFavs();
+    apply();
 
     // 最近使用：记录点击过的工具 slug，存 localStorage，首页显示快捷入口
 
@@ -136,4 +196,65 @@ const searchable = (t) => [t.name, t.description, ...(t.keywords || []), t.pinyi
 
     try { renderRecent(JSON.parse(localStorage.getItem('recentTools') || '[]')); } catch (err) {}
   </script>
+  <style>
+    .tool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.25rem;
+    }
+
+    .tool-chip {
+      border: 1px dashed var(--color-border);
+      background: var(--color-surface);
+      color: var(--color-text-secondary);
+      font-size: 0.78rem;
+      line-height: 1;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s, background-color 0.2s;
+    }
+
+    .tool-chip:hover {
+      transform: translateY(-2px);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .tool-chip.active {
+      border-style: solid;
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .tool-card-wrap {
+      position: relative;
+    }
+
+    .tool-fav {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.7rem;
+      border: none;
+      background: transparent;
+      font-size: 1.05rem;
+      line-height: 1;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      padding: 0.2rem;
+      transition: transform 0.2s, color 0.2s;
+    }
+
+    .tool-fav:hover {
+      transform: scale(1.25);
+      color: var(--color-accent);
+    }
+
+    .tool-fav.is-on {
+      color: var(--color-accent);
+    }
+  </style>
 </BaseLayout>

@@ -1554,6 +1554,31 @@
   margin-bottom: 0.5rem;
 }
 
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.tool-row .tool-label {
+  flex: 0 0 6.5rem;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.tool-row .tool-input,
+.tool-row .tool-select {
+  margin-bottom: 0;
+}
+
+.tool-row input[type='range'] {
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
 .tool-hint {
   font-size: 12px;
   color: var(--color-text-secondary);

@@ -35,7 +35,10 @@ const nextTool = tools[tools.findIndex((t) => t.slug === tool.slug) + 1];
       <span>{tool.category}</span>
     </nav>
 
-    <h1 class="text-2xl md:text-3xl font-bold mb-2">{tool.name}</h1>
+    <div class="flex items-start justify-between gap-3">
+      <h1 class="text-2xl md:text-3xl font-bold mb-2">{tool.name}</h1>
+      <button type="button" class="tool-btn shrink-0" data-fav-toggle={tool.slug} aria-label="收藏工具">☆ 收藏</button>
+    </div>
     <p class="text-sm text-[var(--color-text-secondary)] mb-2 max-w-2xl">{tool.description}</p>
     <div class="flex flex-wrap gap-2 mb-8">
       {tool.keywords.map((k) => (
@@ -81,10 +84,95 @@ const nextTool = tools[tools.findIndex((t) => t.slug === tool.slug) + 1];
   <script src={`${base}/js/tools/${tool.script}`} defer></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
-      const slug = document.querySelector('[data-tool-root]').dataset.toolSlug;
-      const init = window.__toolInit[slug];
       const root = document.querySelector('[data-tool-root]');
-      if (init && root) init(root, window.__toolKit);
+      const slug = root.dataset.toolSlug;
+      const init = window.__toolInit[slug];
+      if (init) init(root, window.__toolKit);
+
+      /* ——— 通用工具条：清空输入 / 复制结果 / 快捷键，不用逐个工具改 ——— */
+      const field = root.querySelector('textarea, input:not([type="file"]):not([type="color"]):not([type="range"]):not([type="checkbox"])');
+      const output = root.querySelector('.tool-output');
+      const bar = document.createElement('div');
+      bar.className = 'tool-btns tool-auto-bar';
+
+      const addBtn = (text, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tool-btn';
+        b.textContent = text;
+        b.addEventListener('click', fn);
+        bar.appendChild(b);
+        return b;
+      };
+
+      const clear = () => {
+        if (!field) return;
+        field.value = '';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.focus();
+      };
+      const copyOut = (b) => {
+        if (!output) return;
+        window.__toolKit.copy(output.textContent || '');
+        if (b) { b.textContent = '已复制'; setTimeout(() => (b.textContent = '复制结果'), 1400); }
+      };
+
+      // 工具自带同类按钮时不再重复注入
+      const ownLabels = [...root.querySelectorAll('button')].map((b) => b.textContent || '');
+      const hasOwn = (kw) => ownLabels.some((t) => t.includes(kw));
+      if (field && !hasOwn('清空')) addBtn('清空输入', clear);
+      if (output && !hasOwn('复制')) addBtn('复制结果', (e) => copyOut(e.currentTarget));
+
+      if (bar.childElementCount) {
+        const hint = document.createElement('span');
+        hint.className = 'tool-hint';
+        hint.textContent = (field ? 'Esc 清空　' : '') + (output ? 'Ctrl/⌘ + Shift + C 复制结果' : '');
+        if (!hint.textContent) hint.remove();
+        bar.appendChild(hint);
+        root.prepend(bar);
+      }
+
+      document.addEventListener('keydown', (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (e.key === 'Escape' && tag !== 'INPUT' && tag !== 'TEXTAREA') clear();
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'C' || e.key === 'c')) {
+          e.preventDefault();
+          copyOut(null);
+        }
+      });
+
+      /* ——— 收藏 ——— */
+      const favBtn = document.querySelector('[data-fav-toggle]');
+      if (favBtn) {
+        const key = favBtn.dataset.favToggle;
+        let favs = [];
+        try { favs = JSON.parse(localStorage.getItem('favTools') || '[]'); } catch (err) {}
+        const paint = () => {
+          const on = favs.includes(key);
+          favBtn.textContent = on ? '★ 已收藏' : '☆ 收藏';
+          favBtn.classList.toggle('is-on', on);
+        };
+        favBtn.addEventListener('click', () => {
+          favs = favs.includes(key) ? favs.filter((s) => s !== key) : [key, ...favs];
+          try { localStorage.setItem('favTools', JSON.stringify(favs)); } catch (err) {}
+          paint();
+        });
+        paint();
+      }
     });
   </script>
+
+  <style>
+    .tool-auto-bar {
+      align-items: center;
+      padding-bottom: 0.25rem;
+      margin-bottom: 0.75rem;
+      border-bottom: 1px dashed var(--color-border);
+    }
+
+    [data-fav-toggle].is-on {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+  </style>
 </BaseLayout>
