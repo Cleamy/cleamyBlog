@@ -46,12 +46,14 @@ export async function getStaticPaths() {
         prev: i < sorted.length - 1 ? sorted[i + 1] : null,
         next: i > 0 ? sorted[i - 1] : null,
         related,
+        serial: sorted.length - i,
+        total: sorted.length,
       },
     };
   });
 }
 
-const { post, prev, next, related } = Astro.props;
+const { post, prev, next, related, serial, total } = Astro.props;
 const { Content, headings } = await post.render();
 
 const safeDate = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
@@ -67,6 +69,8 @@ const wordCount = ((post.body || '').match(/[一-龥]/g) || []).length + ((post.
 const slug = post.slug.replace(/\//g, '-');
 const prevSlug = prev ? prev.slug.replace(/\//g, '-') : null;
 const nextSlug = next ? next.slug.replace(/\//g, '-') : null;
+const categories = post.data.categories || [];
+const tags = post.data.tags || [];
 
 const canonical = new URL(`${base}/posts/${slug}/`, Astro.site ?? Astro.url).href;
 const jsonLd = {
@@ -78,78 +82,66 @@ const jsonLd = {
   inLanguage: 'zh-CN',
   author: { '@type': 'Person', name: 'Cleamy' },
   mainEntityOfPage: canonical,
-  keywords: (post.data.tags || []).join(','),
+  keywords: tags.join(','),
 };
 
 const tocHeadings = (headings || []).filter((h) => h.depth >= 2 && h.depth <= 3);
-const tagPalette = ['#e8dcc0', '#cbd9c3', '#c5d3e0', '#e2c9c9', '#d5cce4', '#ead6c2'];
-const wrapperClass = tocHeadings.length > 0
-  ? 'mx-auto w-full max-w-[1040px] px-5 pt-4 grid grid-cols-1 lg:grid-cols-[clamp(180px,20%,240px)_minmax(0,1fr)] gap-6 lg:gap-8 items-start'
-  : 'mx-auto w-full max-w-[860px] px-5 pt-4';
+const hasToc = tocHeadings.length > 0;
 ---
 
 <BaseLayout title={post.data.title} description={post.data.description} inArticle ogType="article" canonical={canonical} jsonLd={jsonLd}>
   <div id="progressBar" class="progress-bar" style="width:0%;"></div>
 
-  <div class={wrapperClass}>
-    {tocHeadings.length > 0 && <Toc headings={tocHeadings} variant="sticky" />}
+  <div class:list={['article-layout', hasToc ? 'has-toc' : '']}>
+    {hasToc && <Toc headings={tocHeadings} variant="sticky" />}
 
-    <article class="toc-note-card article-card">
+    <article class="article-sheet">
       <span class="tape"></span>
 
-      <nav class="article-crumb">
-        <a href={`${base}/`} data-zh="首页" data-en="Home">首页</a>
-        <span class="crumb-sep">/</span>
-        <a href={`${base}/posts`} data-zh="文章" data-en="Posts">文章</a>
-        {(post.data.categories || []).slice(0, 1).map((cat) => (
-          <>
-            <span class="crumb-sep">/</span>
-            <a href={`${base}/categories/${encodeURIComponent(cat)}`}>{cat}</a>
-          </>
-        ))}
-      </nav>
-
       <header class="article-head">
-        <div class="article-eyebrow">
-          <span class="eyebrow-line"></span>
-          <span class="eyebrow-text">FIELD NOTES</span>
-          {(post.data.categories || []).slice(0, 1).map((cat) => (
-            <span class="eyebrow-cat">/ {cat}</span>
-          ))}
-          <span class="eyebrow-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        </div>
+        <div class="ah-top">
+          <nav class="article-crumb" aria-label="面包屑">
+            <a href={`${base}/`}>首页</a>
+            <span class="crumb-sep">/</span>
+            <a href={`${base}/posts`}>文章</a>
+            {categories.slice(0, 1).map((cat) => (
+              <>
+                <span class="crumb-sep">/</span>
+                <a href={`${base}/categories/${encodeURIComponent(cat)}`}>{cat}</a>
+              </>
+            ))}
+          </nav>
 
-        <h1 class="article-title">
-          <span class="hand-underline">{post.data.title}</span>
-        </h1>
-
-        <div class="article-meta-bar">
-          <span class="article-date-chip">✎ {formattedDate}</span>
-          <span class="article-meta-stats">
-            <span class="article-meta-item">☕ 约 {readingTime} 分钟</span>
-            <span class="article-meta-dot">·</span>
-            <span class="article-meta-item">{wordCount} 字</span>
+          <span class="article-stamp" aria-hidden="true">
+            No.<b>{serial}</b><small>/{total}</small>
           </span>
         </div>
 
-        {post.data.description && (
-          <blockquote class="article-desc">{post.data.description}</blockquote>
-        )}
+        <h1 class="article-title"><span class="hand-underline">{post.data.title}</span></h1>
 
-        <div class="article-tags">
-          {(post.data.categories || []).map((cat, i) => (
-            <a
-              href={`${base}/categories/${encodeURIComponent(cat)}`}
-              class="tag-chip"
-              style={`background: ${tagPalette[i % tagPalette.length]}55; border-color: ${tagPalette[i % tagPalette.length]}; color: var(--color-text)`}
-            >
-              分类 · {cat}
-            </a>
-          ))}
-          {(post.data.tags || []).map((tag) => (
-            <a href={`${base}/tags/${encodeURIComponent(tag)}`} class="article-tag">#{tag}</a>
+        <div class="article-meta">
+          <span class="am-chip am-date">✎ {formattedDate}</span>
+          <span class="am-chip">☕ 约 {readingTime} 分钟</span>
+          <span class="am-chip">✍ {wordCount} 字</span>
+          {categories.map((cat) => (
+            <a class="am-chip am-cat" href={`${base}/categories/${encodeURIComponent(cat)}`}>{cat}</a>
           ))}
         </div>
+
+        {post.data.description && (
+          <p class="article-note">
+            <span class="article-note-tape" aria-hidden="true"></span>
+            {post.data.description}
+          </p>
+        )}
+
+        {tags.length > 0 && (
+          <div class="article-tags">
+            {tags.map((tag) => (
+              <a href={`${base}/tags/${encodeURIComponent(tag)}`} class="article-tag">#{tag}</a>
+            ))}
+          </div>
+        )}
       </header>
 
       <AdSlot slot={ads.slots.articleTop} />
@@ -160,9 +152,11 @@ const wrapperClass = tocHeadings.length > 0
           <span class="body-start-dot"></span>
           <span class="body-start-line"></span>
         </div>
+
         <div class="prose-blog" data-post-body>
           <Content />
         </div>
+
         <div class="article-inline-ad" data-inline-ad hidden>
           <AdSlot slot={ads.slots.articleInline} />
         </div>
@@ -170,6 +164,13 @@ const wrapperClass = tocHeadings.length > 0
       <!-- /post-body -->
 
       <VocabEnhance slug={slug} />
+
+      <div class="article-end" aria-hidden="true">
+        <span class="ae-line"></span>
+        <span class="ae-pen">✎</span>
+        <span class="ae-text">写完了，感谢读到这儿</span>
+        <span class="ae-line"></span>
+      </div>
 
       <AdSlot slot={ads.slots.articleBottom} />
 
@@ -207,15 +208,16 @@ const wrapperClass = tocHeadings.length > 0
 
       {related.length > 0 && (
         <section class="related-block">
-          <h2 class="related-title">相关文章</h2>
+          <h2 class="related-title"><span class="hand-underline">相关文章</span></h2>
           <div class="related-grid">
-            {related.map((r) => {
+            {related.map((r, i) => {
               const rSlug = r.slug.replace(/\//g, '-');
               const rDate = r.data.date instanceof Date ? r.data.date : new Date(r.data.date);
               return (
-                <a href={`${base}/posts/${rSlug}`} class="related-card">
-                  <span class="related-date">{format(rDate, 'yyyy年M月')}</span>
+                <a href={`${base}/posts/${rSlug}`} class="related-card" style={`--rc-tilt:${(i % 2 === 0 ? -0.6 : 0.6)}deg`}>
+                  <span class="related-date">✎ {format(rDate, 'yyyy年M月d日', { locale: zhCN })}</span>
                   <span class="related-name">{r.data.title}</span>
+                  <span class="related-go" aria-hidden="true">翻开 →</span>
                 </a>
               );
             })}
@@ -234,7 +236,7 @@ const wrapperClass = tocHeadings.length > 0
   </div>
 
   <div class="fab-group">
-    {tocHeadings.length > 0 && <Toc headings={tocHeadings} variant="drawer" />}
+    {hasToc && <Toc headings={tocHeadings} variant="drawer" />}
     <BackToTop />
   </div>
 
@@ -286,22 +288,73 @@ const wrapperClass = tocHeadings.length > 0
 </BaseLayout>
 
 <style>
-  .article-card {
-    position: relative;
-    min-width: 0;
-    padding: 1.5rem 1.1rem 1.75rem;
-    border: 1px solid var(--color-border);
-    border-top: 2px solid var(--color-accent);
-    border-radius: 8px;
+  /* ——— 版心：左侧吸顶目录 + 右侧便签纸 ——— */
+  .article-layout {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 860px;
+    padding: 1.5rem 1.1rem 0;
   }
 
   @media (min-width: 768px) {
-    .article-card {
-      padding: 1.75rem 2rem 2rem;
+    .article-layout {
+      padding: 2rem 1.5rem 0;
     }
   }
 
-  /* 面包屑 */
+  .article-layout.has-toc {
+    max-width: 1120px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 1024px) {
+    .article-layout.has-toc {
+      grid-template-columns: clamp(190px, 20%, 240px) minmax(0, 1fr);
+      gap: 2.25rem;
+    }
+  }
+
+  /* ——— 便签纸 ——— */
+  .article-sheet {
+    position: relative;
+    min-width: 0;
+    border-radius: 20px;
+    border: 1px solid var(--color-border);
+    border-top: 3px dashed var(--color-accent);
+    background: linear-gradient(180deg, #fdfbf4 0%, #f7f1e3 100%);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.05), 10px 14px 30px rgba(0, 0, 0, 0.07);
+    padding: 1.6rem 1.15rem 2rem;
+  }
+
+  .dark .article-sheet {
+    background: linear-gradient(180deg, #272420 0%, #211e19 100%);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.18), 10px 14px 30px rgba(0, 0, 0, 0.3);
+  }
+
+  @media (min-width: 768px) {
+    .article-sheet {
+      padding: 2.25rem 2.5rem 2.5rem;
+    }
+  }
+
+  /* ——— 头部 ——— */
+  .article-head {
+    padding-bottom: 1.4rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 2px dashed var(--color-border);
+  }
+
+  .ah-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.1rem;
+  }
+
   .article-crumb {
     display: flex;
     flex-wrap: wrap;
@@ -309,12 +362,12 @@ const wrapperClass = tocHeadings.length > 0
     gap: 0.4rem;
     font-size: 13px;
     color: var(--color-text-secondary);
-    margin-bottom: 1rem;
   }
 
   .article-crumb a {
     color: inherit;
     text-decoration: none;
+    transition: color 0.2s;
   }
 
   .article-crumb a:hover {
@@ -325,288 +378,303 @@ const wrapperClass = tocHeadings.length > 0
     opacity: 0.4;
   }
 
-  /* 文章头部 */
-  .article-head {
-    margin-bottom: 1.4rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  /* 栏目标签 FIELD NOTES */
-  .article-eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-bottom: 0.85rem;
-  }
-
-  .eyebrow-line {
-    width: 28px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--color-accent);
-    position: relative;
+  /* 右上角的编号印章 */
+  .article-stamp {
     flex-shrink: 0;
-  }
-
-  .eyebrow-line::after {
-    content: '';
-    position: absolute;
-    right: -5px;
-    top: -3px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--color-accent);
-  }
-
-  .eyebrow-text {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    padding: 0.2rem 0.6rem;
+    border: 1.5px dashed var(--color-accent);
+    border-radius: 8px;
     font-family: 'Caveat', cursive;
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    font-size: 1.05rem;
     color: var(--color-accent);
+    rotate: 6deg;
+    opacity: 0.85;
+    transition: rotate 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+  }
+
+  .article-stamp b {
+    font-size: 1.35rem;
     line-height: 1;
   }
 
-  .eyebrow-cat {
+  .article-stamp small {
     font-size: 0.8rem;
-    color: var(--color-text-secondary);
-    letter-spacing: 0.02em;
+    opacity: 0.7;
   }
 
-  .eyebrow-dots {
-    display: inline-flex;
-    gap: 5px;
-    margin-left: auto;
-  }
-
-  .eyebrow-dots i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--color-border);
-  }
-
-  .eyebrow-dots i:first-child {
-    background: var(--color-accent-light);
+  .article-sheet:hover .article-stamp {
+    rotate: -3deg;
+    opacity: 1;
   }
 
   .article-title {
-    font-size: clamp(1.75rem, 4.5vw, 2.5rem);
-    font-weight: 700;
-    line-height: 1.3;
-    letter-spacing: -0.02em;
-    color: var(--color-text);
-  }
-  .article-title :global(.hand-underline)::after {
-    left: 0;
-    right: auto;
-    bottom: -4px;
-    width: 40px;
-    height: 3px;
-    background: var(--color-accent);
-    border-radius: 2px;
+    font-size: clamp(1.75rem, 4.4vw, 2.7rem);
+    font-weight: 800;
+    line-height: 1.28;
+    letter-spacing: 0.01em;
   }
 
-  /* 元信息横条：日期贴纸 + 阅读统计 */
-  .article-meta-bar {
+  .article-meta {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem 1rem;
-    margin-top: 1rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
+    gap: 0.45rem;
+    margin-top: 1.2rem;
   }
-  .article-meta-stats {
+
+  .am-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.7rem;
-    margin-left: auto;
-  }
-  .article-meta-item {
-    font-size: 13px;
+    gap: 0.3rem;
+    padding: 0.22rem 0.7rem;
+    border-radius: 999px;
+    border: 1px dashed var(--color-border);
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    font-size: 0.8rem;
     color: var(--color-text-secondary);
-  }
-  .article-meta-dot {
-    color: var(--color-border);
-    font-size: 14px;
+    white-space: nowrap;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s;
   }
 
-  /* 引言式摘要 */
-  .article-desc {
-    position: relative;
-    margin: 1rem 0 0;
-    padding: 0.7rem 1rem 0.7rem 2.2rem;
-    font-size: 1rem;
-    line-height: 1.75;
-    color: var(--color-text-secondary);
-    background: color-mix(in srgb, var(--color-accent) 5%, transparent);
-    border-left: 3px solid var(--color-accent);
-    border-radius: 0 5px 5px 0;
+  a.am-chip {
+    text-decoration: none;
   }
 
-  .article-desc::before {
-    content: '"';
-    position: absolute;
-    top: -0.3rem;
-    left: 0.75rem;
-    font-family: 'Caveat', cursive;
-    font-size: 2.8rem;
-    line-height: 1;
+  .am-date {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     color: var(--color-accent);
-    opacity: 0.35;
+    font-weight: 600;
+  }
+
+  .am-cat {
+    border-style: solid;
+    color: var(--color-text);
+  }
+
+  a.am-cat:hover {
+    transform: translateY(-2px) rotate(-1deg);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  /* 摘要：一张贴在标题下的小便签 */
+  .article-note {
+    position: relative;
+    margin-top: 1.4rem;
+    padding: 1rem 1.1rem 0.9rem;
+    border-radius: 12px;
+    background: #fef3c7;
+    color: #6b5232;
+    font-size: 0.95rem;
+    line-height: 1.75;
+    box-shadow: 2px 3px 10px rgba(0, 0, 0, 0.08);
+    rotate: -0.5deg;
+    transition: rotate 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dark .article-note {
+    background: #3a342a;
+    color: #e6dcc6;
+  }
+
+  .article-note:hover {
+    rotate: 0deg;
+  }
+
+  .article-note-tape {
+    position: absolute;
+    top: -9px;
+    left: 28px;
+    width: 58px;
+    height: 17px;
+    background: rgba(253, 224, 71, 0.6);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    rotate: -3deg;
+  }
+
+  .article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.2rem;
+  }
+
+  .article-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition: color 0.2s, translate 0.2s;
+  }
+
+  .article-tag:hover {
+    color: var(--color-accent);
+    translate: 0 -2px;
+  }
+
+  /* ——— 正文 ——— */
+  .body-start-mark {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.5rem 0 1.2rem;
+  }
+
+  .body-start-line {
+    flex: 1;
+    height: 0;
+    border-top: 1px dashed var(--color-border);
+  }
+
+  .body-start-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 16%, transparent);
+  }
+
+  .article-inline-ad {
+    margin: 1.5rem 0;
   }
 
   /* 文中广告：在正文段落间居中展示 */
   .prose-blog :global(.ad-slot) {
     margin: 2rem auto;
   }
+
   .prose-blog :global(.ad-slot--box) {
     float: none;
   }
 
-  /* 正文开始装饰 */
-  .article-body-wrap {
-    position: relative;
-  }
-  .body-start-mark {
+  /* 文末收尾 */
+  .article-end {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
-    margin: 0 auto 1.25rem;
-    width: min(220px, 60%);
-  }
-  .body-start-line {
-    flex: 1;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--color-border));
-  }
-  .body-start-line:last-child {
-    background: linear-gradient(90deg, var(--color-border), transparent);
-  }
-  .body-start-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 15%, transparent);
-  }
-
-  .article-tags {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-    margin-top: 1rem;
-  }
-
-  .article-tags .tag-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.28rem 0.8rem;
-    font-size: 13px;
-    text-decoration: none;
-  }
-
-  .article-tag {
-    font-size: 13px;
-    color: var(--color-text-secondary);
-    text-decoration: none;
-    padding: 0.2rem 0.55rem;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--color-border) 45%, transparent);
-    transition: color 0.2s, background 0.2s;
-  }
-
-  .article-tag:hover {
+    gap: 0.6rem;
+    margin: 2rem 0 1.4rem;
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   }
 
-  /* 底部操作条 */
+  .ae-line {
+    flex: 1;
+    height: 0;
+    border-top: 2px dashed var(--color-border);
+  }
+
+  .ae-pen {
+    font-size: 1.1rem;
+    animation: aeWiggle 2.4s ease-in-out infinite;
+  }
+
+  .ae-text {
+    font-family: 'Caveat', cursive;
+    font-size: 1.15rem;
+    white-space: nowrap;
+  }
+
+  @keyframes aeWiggle {
+    0%, 100% { rotate: 0deg; }
+    25% { rotate: -14deg; }
+    75% { rotate: 12deg; }
+  }
+
+  /* ——— 操作区 ——— */
   .article-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    margin-top: 2.25rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--color-border);
+    gap: 0.6rem;
+    margin: 1.4rem 0 1.6rem;
   }
 
   .article-action {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.35rem 0.75rem;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
     border: 1px solid var(--color-border);
-    border-radius: 6px;
     background: var(--color-surface);
-    color: var(--color-text-secondary);
-    font-size: 13px;
-    text-decoration: none;
+    font-size: 0.85rem;
+    color: var(--color-text);
     cursor: pointer;
-    transition: border-color 0.2s, color 0.2s;
+    text-decoration: none;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s, box-shadow 0.24s;
   }
 
   .article-action:hover {
+    transform: translateY(-2px) rotate(-1deg);
     border-color: var(--color-accent);
     color: var(--color-accent);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.07);
+  }
+
+  .article-action:active {
+    transform: translateY(1px) scale(0.97);
   }
 
   .article-actions-hint {
     margin-left: auto;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--color-text-secondary);
-    opacity: 0.7;
+    opacity: 0.8;
   }
 
-  /* 上一篇 / 下一篇 */
+  /* ——— 上一篇 / 下一篇 ——— */
   .post-nav {
     display: grid;
-    gap: 0.6rem;
-    margin-top: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 640px) {
     .post-nav {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   .post-nav-card {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.7rem 0.9rem;
+    gap: 0.75rem;
+    padding: 0.9rem 1.05rem;
+    border-radius: 14px;
     border: 1px solid var(--color-border);
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 85%, transparent);
     text-decoration: none;
     color: var(--color-text);
-    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
-  }
-
-  .post-nav-card:hover {
-    border-color: var(--color-accent);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.26s;
   }
 
   .post-nav-card.next {
-    text-align: right;
     justify-content: flex-end;
+    text-align: right;
+  }
+
+  .post-nav-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--color-accent);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.07);
   }
 
   .post-nav-arrow {
-    font-size: 18px;
-    color: var(--color-accent);
     flex-shrink: 0;
+    font-size: 1.1rem;
+    color: var(--color-accent);
+    transition: translate 0.24s ease;
+  }
+
+  .post-nav-card:hover .post-nav-arrow {
+    translate: -4px 0;
+  }
+
+  .post-nav-card.next:hover .post-nav-arrow {
+    translate: 4px 0;
   }
 
   .post-nav-body {
@@ -617,12 +685,12 @@ const wrapperClass = tocHeadings.length > 0
   }
 
   .post-nav-label {
-    font-size: 11px;
+    font-size: 0.72rem;
     color: var(--color-text-secondary);
   }
 
   .post-nav-title {
-    font-size: 14px;
+    font-size: 0.92rem;
     font-weight: 600;
     line-height: 1.45;
     display: -webkit-box;
@@ -631,72 +699,95 @@ const wrapperClass = tocHeadings.length > 0
     overflow: hidden;
   }
 
-  /* 相关文章 */
+  /* ——— 相关文章 ——— */
   .related-block {
-    margin-top: 1.75rem;
+    margin-top: 2rem;
   }
 
   .related-title {
     font-family: 'Caveat', cursive;
-    font-size: 1.5rem;
+    font-size: 1.6rem;
     color: var(--color-accent);
     margin-bottom: 1rem;
   }
 
   .related-grid {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
   }
 
   @media (min-width: 640px) {
     .related-grid {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   .related-card {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.65rem 0.85rem;
+    gap: 0.3rem;
+    padding: 0.9rem 1rem 0.85rem;
+    border-radius: 14px;
     border: 1px solid var(--color-border);
-    border-radius: 6px;
+    background: var(--color-surface);
     text-decoration: none;
     color: var(--color-text);
-    transition: border-color 0.2s, background 0.2s;
+    rotate: var(--rc-tilt, 0deg);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), rotate 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.26s;
   }
 
   .related-card:hover {
+    transform: translateY(-4px);
+    rotate: 0deg;
     border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.08);
   }
 
   .related-date {
-    font-size: 11px;
-    color: var(--color-text-secondary);
+    font-family: 'Caveat', cursive;
+    font-size: 0.95rem;
+    color: var(--color-accent);
   }
 
   .related-name {
-    font-size: 14px;
+    font-size: 0.92rem;
     font-weight: 600;
     line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
-  /* AI 占位移到文末后，弱化其视觉重量 */
-  .article-ai-slot {
-    margin-top: 1.75rem;
+  .related-go {
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+    opacity: 0;
+    translate: -6px 0;
+    transition: opacity 0.22s, translate 0.22s, color 0.2s;
   }
 
-  .article-ai-slot :global(.paper-card) {
-    box-shadow: none;
-    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  .related-card:hover .related-go {
+    opacity: 1;
+    translate: 0 0;
+    color: var(--color-accent);
   }
 
-  .article-ai-slot :global(.paper-card:hover) {
-    transform: none;
-  }
-
+  .article-ai-slot,
   .article-giscus {
-    margin-top: 1.75rem;
+    margin-top: 1.6rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ae-pen,
+    .article-stamp,
+    .article-note,
+    .related-card {
+      animation: none;
+      rotate: 0deg;
+    }
   }
 </style>

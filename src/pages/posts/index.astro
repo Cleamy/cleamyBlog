@@ -1,52 +1,59 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/PageHero.astro';
+import PostCard from '../../components/PostCard.astro';
 import AdSlot from '../../components/AdSlot.astro';
 import { ads } from '../../data/ads';
 import { getCollection } from 'astro:content';
-import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const allPosts = await getCollection('blog', ({ data }) => data.draft !== true && data.date);
-const validPosts = allPosts.filter((p) => {
-  const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
-  return !isNaN(d.getTime());
-});
-const sortedPosts = validPosts.sort((a, b) => {
-  const ad = a.data.date instanceof Date ? a.data.date : new Date(a.data.date);
-  const bd = b.data.date instanceof Date ? b.data.date : new Date(b.data.date);
-  return bd.valueOf() - ad.valueOf();
-});
+const sortedPosts = allPosts
+  .filter((p) => {
+    const d = p.data.date instanceof Date ? p.data.date : new Date(p.data.date);
+    return !isNaN(d.getTime());
+  })
+  .sort((a, b) => {
+    const ad = a.data.date instanceof Date ? a.data.date : new Date(a.data.date);
+    const bd = b.data.date instanceof Date ? b.data.date : new Date(b.data.date);
+    return bd.valueOf() - ad.valueOf();
+  });
 
-const grouped = new Map();
+const dateOf = (p) => (p.data.date instanceof Date ? p.data.date : new Date(p.data.date));
+
+// ——— 便签墙：按年份分组 ———
+const yearMap = new Map();
 for (const post of sortedPosts) {
-  const d = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
-  const key = `${d.getFullYear()}年${d.getMonth() + 1}月`;
-  if (!grouped.has(key)) grouped.set(key, []);
-  grouped.get(key).push(post);
+  const y = dateOf(post).getFullYear();
+  if (!yearMap.has(y)) yearMap.set(y, []);
+  yearMap.get(y).push(post);
 }
+const yearGroups = [...yearMap.entries()]
+  .sort((a, b) => b[0] - a[0])
+  .map(([year, posts]) => ({ year, posts }));
 
-// 年-月-日聚合，用于日历热力图（grouped 从 postsByYM 派生，避免重复遍历）
+// ——— 分类筛选项 ———
+const catMap = new Map();
+for (const post of sortedPosts) {
+  for (const cat of post.data.categories || []) catMap.set(cat, (catMap.get(cat) || 0) + 1);
+}
+const cats = [...catMap.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
+
+// ——— 台历数据（每年补齐 12 个月，每页固定 42 格） ———
 const postsByYM = new Map();
-for (const [monthKey, posts] of grouped) {
-  const m = monthKey.match(/(\d{4})年(\d{1,2})月/);
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  for (const post of posts) {
-    const d = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
-    const day = d.getDate();
-    if (!postsByYM.has(y)) postsByYM.set(y, new Map());
-    if (!postsByYM.get(y).has(mo)) postsByYM.get(y).set(mo, new Map());
-    if (!postsByYM.get(y).get(mo).has(day)) postsByYM.get(y).get(mo).set(day, []);
-    postsByYM.get(y).get(mo).get(day).push(post);
-  }
+for (const post of sortedPosts) {
+  const d = dateOf(post);
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  if (!postsByYM.has(y)) postsByYM.set(y, new Map());
+  if (!postsByYM.get(y).has(m)) postsByYM.get(y).set(m, new Map());
+  const dayMap = postsByYM.get(y).get(m);
+  const day = d.getDate();
+  if (!dayMap.has(day)) dayMap.set(day, []);
+  dayMap.get(day).push(post);
 }
-const years = [...postsByYM.keys()].sort((a, b) => b - a);
-const defaultYear = years.length > 0 ? years[0] : null;
-const defaultMonth = defaultYear ? [...postsByYM.get(defaultYear).keys()].sort((a, b) => b - a)[0] : null;
-
-// 预生成台历数据：每年补齐 12 个月，每页固定 42 格（6 行 × 7 列），翻页不跳动
-const calendarYears = years.map((y) => {
+const calendarYears = [...postsByYM.keys()].sort((a, b) => b - a).map((y) => {
   const months = Array.from({ length: 12 }, (_, idx) => {
     const m = idx + 1;
     const daysInMonth = new Date(y, m, 0).getDate();
@@ -69,77 +76,29 @@ const calendarYears = years.map((y) => {
     const count = dayPosts.reduce((s, d) => s + d.posts.length, 0);
     return { m, cells, dayPosts, count };
   });
-  const active = months.filter((mo) => mo.count > 0).map((mo) => mo.m);
-  // 默认翻开文章最多的那个月，第一眼就能看到热力格
   const peak = months.reduce((best, mo) => (mo.count > best.count ? mo : best), months[0]);
   return {
     y,
     months,
     total: months.reduce((s, mo) => s + mo.count, 0),
-    active,
     startMonth: peak && peak.count > 0 ? peak.m : 12,
   };
 });
+const monthAbbr = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+const pool = sortedPosts.map((p) => `${base}/posts/${p.slug.replace(/\//g, '-')}`);
+const catCount = catMap.size;
+const yearCount = yearGroups.length;
 
 const title = '全部文章';
 const description = `共 ${sortedPosts.length} 篇便签`;
-const catCount = new Set(sortedPosts.flatMap((p) => p.data.categories || [])).size;
-const yearCount = new Set(sortedPosts.map((p) => (p.data.date instanceof Date ? p.data.date : new Date(p.data.date)).getFullYear())).size;
-
-const monthAbbr = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-const catPalette = ['#9c6b4a', '#6f8f6a', '#5f7fa8', '#a86a6a', '#8a6fa8', '#b08948'];
-
-// 标题里若含「list-121」「day 2」这类编号，拆出前缀/编号/尾巴
-function parseTitle(raw) {
-  const t = String(raw || '').trim();
-  const m = t.match(/^(.*?)\s*(list[-\s]?\s*\d+|day\s*\d+)\s*[（(]?\s*(\d+)?\s*[)）]?\s*$/i);
-  if (m && m[1]) {
-    return {
-      prefix: m[1].trim(),
-      num: m[2].replace(/\s+/g, ''),
-      suffix: m[3] ? `（${m[3]}）` : '',
-      variant: true,
-      words: m[3] || null,
-    };
-  }
-  return { prefix: t, num: '', suffix: '', variant: false, words: null };
-}
-
-// 分类 -> 固定配色（同类文章颜色一致，有秩序感）
-function catColor(cat) {
-  if (!cat) return 'var(--color-accent)';
-  let h = 0;
-  for (let i = 0; i < cat.length; i++) h = cat.charCodeAt(i) + ((h << 5) - h);
-  return catPalette[Math.abs(h) % catPalette.length];
-}
-
-// 缩略块字形：取标题首个有意义的字符（英文取首字母），让每张卡片有视觉锚点
-function thumbGlyph(title) {
-  const t = String(title || '').trim();
-  const m = t.match(/[A-Za-z]/);
-  if (m && (/^[\d\s]*[A-Za-z]/.test(t))) return m[0].toUpperCase();
-  const c = t.match(/[\u4e00-\u9fa5]/);
-  return c ? c[0] : (t[0] || '✎');
-}
-
-// 生成有意义的摘要：替换掉「具体内容点击查看」这类占位描述
-function makeSummary(post, info) {
-  const d = String(post.data.description || '').trim();
-  const junk = /^(具体内容点击查看|可点击学习的高频英语词汇|暂无描述|.*点击查看.*)$/;
-  if (d && !junk.test(d)) return d;
-  if (info.variant && info.words) {
-    return `${info.prefix} · ${info.num.toUpperCase()}，收录 ${info.words} 个词条，点开即可开始学习。`;
-  }
-  if (info.variant) return `${info.prefix} · ${info.num.toUpperCase()}，点击进入查看完整内容。`;
-  return '点开便签，查看完整内容。';
-}
 ---
 
 <BaseLayout title={title} description={description}>
   <PageHero
     eyebrow="所有文章"
     title="全部文章"
-    subtitle={`一共 ${sortedPosts.length} 篇便签，按时间倒序排列；也可以从下面的发文日历里挑一天翻翻。`}
+    subtitle={`一共 ${sortedPosts.length} 篇便签。搜一搜、按分类挑，或者直接摇一摇随机翻一篇。`}
     stats={[
       { label: '篇笔记', value: sortedPosts.length },
       { label: '个分类', value: catCount },
@@ -148,7 +107,87 @@ function makeSummary(post, info) {
     icon="✍"
   />
 
-  <section class="container-page pb-12">
+  <section class="container-page pb-8">
+    <div class="list-tools" data-list-tools data-pool={JSON.stringify(pool)}>
+      <div class="lt-row">
+        <label class="lt-search">
+          <svg class="lt-search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+          <input type="search" id="postSearch" placeholder="搜标题、标签或分类…" autocomplete="off" />
+          <button type="button" class="lt-clear" data-clear hidden aria-label="清空搜索">×</button>
+        </label>
+
+        <div class="lt-side">
+          <button type="button" class="lt-btn" data-sort aria-label="切换排序">
+            <span data-sort-label>最新在前</span>
+          </button>
+          <button type="button" class="lt-btn lt-btn-accent" data-random data-burst>🎲 随机一篇</button>
+        </div>
+      </div>
+
+      <div class="lt-chips" role="tablist" aria-label="按分类筛选">
+        <button type="button" class="lt-chip active" data-cat="" role="tab" aria-selected="true">
+          全部<span>{sortedPosts.length}</span>
+        </button>
+        {cats.map(([cat, count]) => (
+          <button type="button" class="lt-chip" data-cat={cat} role="tab" aria-selected="false">
+            {cat}<span>{count}</span>
+          </button>
+        ))}
+      </div>
+
+      <p class="lt-count" data-count>共 {sortedPosts.length} 篇便签</p>
+    </div>
+  </section>
+
+  <section class="container-page pb-16">
+    <div class="post-wall" data-wall>
+      {yearGroups.map((group, gi) => (
+        <>
+          <section class="year-block" data-year-block>
+            <header class="year-head">
+              <span class="year-num font-hand">{group.year}</span>
+              <span class="year-count">{group.posts.length} 篇</span>
+              <span class="year-line" aria-hidden="true"></span>
+            </header>
+
+            <div class="post-grid" data-grid>
+              {group.posts.map((post) => {
+                const d = dateOf(post);
+                const postCats = post.data.categories || [];
+                const search = [post.data.title, ...(post.data.tags || []), ...postCats]
+                  .join(' ')
+                  .toLowerCase();
+                return (
+                  <div
+                    class="post-cell"
+                    data-cell
+                    data-search={search}
+                    data-cats={postCats.join('|')}
+                    data-date={d.getTime()}
+                  >
+                    <PostCard post={post} />
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+          {gi === 0 && <AdSlot slot={ads.slots.listBanner} class="list-ad" />}
+        </>
+      ))}
+
+      <p class="wall-empty" data-empty hidden>没找到对应的便签，换个关键词或分类试试？</p>
+    </div>
+  </section>
+
+  <section class="container-page pb-20">
+    <details class="cal-details">
+      <summary class="cal-summary">
+        <span class="font-hand text-2xl text-accent">▦ 发文台历</span>
+        <span class="cal-summary-hint">展开后可以翻月份、点格子看当天写了什么</span>
+      </summary>
+      <div class="cal-details-body">
     <div class="cal-desk toc-note-card">
       <div class="cal-board-head">
         <div class="cal-board-title">
@@ -353,280 +392,344 @@ function makeSummary(post, info) {
         });
       })();
     </script>
+      </div>
+    </details>
   </section>
 
-  <section class="container-page pb-20">
-    <div class="space-y-8">
-      {[...grouped.entries()].map(([month, posts], mi) => {
-        return (
-        <>
-        <div id={`month-${mi}`} class="toc-note-card px-4 md:px-7 py-2 month-group">
-          <div class="month-head">
-            <span class="month-mark" aria-hidden="true"></span>
-            <span class="font-hand text-xl md:text-2xl text-accent font-bold whitespace-nowrap">{month}</span>
-            <span class="month-count">{posts.length} 篇</span>
-          </div>
+  <script>
+    (function () {
+      var tools = document.querySelector('[data-list-tools]');
+      var wall = document.querySelector('[data-wall]');
+      if (!tools || !wall) return;
 
-          <div class="mag-list">
-            {posts.map((post, pi) => {
-              const safeDate = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
-              const formattedFull = format(safeDate, 'M月d日', { locale: zhCN });
-              const slug = post.slug.replace(/\//g, '-');
-              const dayKey = `${safeDate.getFullYear()}-${String(safeDate.getMonth() + 1).padStart(2, '0')}-${String(safeDate.getDate()).padStart(2, '0')}`;
-              const allCats = post.data.categories || [];
-              const cat = allCats[0] || '';
-              const info = parseTitle(post.data.title);
-              const summary = makeSummary(post, info);
-              const glyph = thumbGlyph(post.data.title);
-              const tags = (post.data.tags || []).slice(0, 2);
-              // 主题色按标题编号轮转，让同一分类下的卡片也有色彩节奏；分类名仍用分类色
-              const seq = info.variant ? parseInt(info.num.replace(/\D/g, ''), 10) || pi : pi;
-              const tone = catPalette[seq % catPalette.length];
-              const catTone = catColor(cat);
-              return (
-                <article class="mag-card" style={`--tone:${tone};--cat-tone:${catTone}`}>
-                  <a
-                    href={`/posts/${slug}`}
-                    data-date={dayKey}
-                    class="mag-link group"
-                    aria-label={post.data.title}
-                  >
-                    <span class="mag-thumb" aria-hidden="true">
-                      <span class="mag-thumb-glyph">{glyph}</span>
-                      <span class="mag-thumb-corner"></span>
-                    </span>
-                    <span class="mag-body">
-                      <span class="mag-top">
-                        <span class="mag-cat">{cat || '随笔'}</span>
-                        <span class="mag-dot">·</span>
-                        <time class="mag-date">{formattedFull}</time>
-                      </span>
-                      <span class="mag-title">
-                        {info.variant ? (
-                          <>{info.prefix} <em class="mag-num">{info.num}</em>{info.suffix}</>
-                        ) : post.data.title}
-                      </span>
-                      <span class="mag-desc">{summary}</span>
-                      <span class="mag-foot">
-                        {tags.map((tag) => <span class="mag-tag">#{tag}</span>)}
-                        <span class="mag-read">阅读全文 ›</span>
-                      </span>
-                    </span>
-                  </a>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-        {mi === 1 && <AdSlot slot={ads.slots.listBanner} class="list-ad" />}
-        </>
-        );
-      })}
-    </div>
-  </section>
+      var input = tools.querySelector('#postSearch');
+      var clearBtn = tools.querySelector('[data-clear]');
+      var chips = Array.prototype.slice.call(tools.querySelectorAll('.lt-chip'));
+      var countEl = tools.querySelector('[data-count]');
+      var emptyEl = wall.querySelector('[data-empty]');
+      var blocks = Array.prototype.slice.call(wall.querySelectorAll('[data-year-block]'));
+      var sortBtn = tools.querySelector('[data-sort]');
+      var sortLabel = tools.querySelector('[data-sort-label]');
+      var randomBtn = tools.querySelector('[data-random]');
+      var cells = Array.prototype.slice.call(wall.querySelectorAll('[data-cell]'));
 
+      var cat = '';
+      var desc = true;
+
+      function apply() {
+        var q = (input.value || '').trim().toLowerCase();
+        clearBtn.hidden = q === '';
+        var visible = 0;
+        cells.forEach(function (cell) {
+          var hit = (!q || cell.dataset.search.indexOf(q) !== -1) &&
+                    (!cat || cell.dataset.cats.split('|').indexOf(cat) !== -1);
+          cell.hidden = !hit;
+          if (hit) visible++;
+        });
+        blocks.forEach(function (block) {
+          block.hidden = !block.querySelector('[data-cell]:not([hidden])');
+        });
+        emptyEl.hidden = visible > 0;
+        countEl.textContent = q || cat
+          ? '筛出 ' + visible + ' 篇便签'
+          : '共 ' + cells.length + ' 篇便签';
+      }
+
+      function sort() {
+        var ordered = cells.slice().sort(function (a, b) {
+          return Number(b.dataset.date) - Number(a.dataset.date);
+        });
+        if (!desc) ordered.reverse();
+        var byYear = new Map();
+        ordered.forEach(function (cell) {
+          var block = cell.closest('[data-year-block]');
+          if (!byYear.has(block)) byYear.set(block, []);
+          byYear.get(block).push(cell);
+        });
+        var blockOrder = blocks.slice().sort(function (a, b) {
+          var an = Number(a.querySelector('.year-num').textContent);
+          var bn = Number(b.querySelector('.year-num').textContent);
+          return desc ? bn - an : an - bn;
+        });
+        blockOrder.forEach(function (block) {
+          var grid = block.querySelector('[data-grid]');
+          (byYear.get(block) || []).forEach(function (cell) { grid.appendChild(cell); });
+          wall.insertBefore(block, emptyEl);
+        });
+        sortLabel.textContent = desc ? '最新在前' : '最早在前';
+      }
+
+      input.addEventListener('input', apply);
+      clearBtn.addEventListener('click', function () {
+        input.value = '';
+        input.focus();
+        apply();
+      });
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          cat = chip.dataset.cat || '';
+          chips.forEach(function (c) {
+            var on = c === chip;
+            c.classList.toggle('active', on);
+            c.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          apply();
+        });
+      });
+      sortBtn.addEventListener('click', function () {
+        desc = !desc;
+        sort();
+      });
+
+      var pool = [];
+      try { pool = JSON.parse(tools.dataset.pool || '[]'); } catch (e) {}
+      randomBtn.addEventListener('click', function () {
+        if (!pool.length) return;
+        window.location.href = pool[Math.floor(Math.random() * pool.length)];
+      });
+
+      apply();
+    })();
+  </script>
 </BaseLayout>
 
 <style>
-  /* 月份分组标题 */
-  .month-group {
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-  }
-
-  .month-head {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.9rem 0 1rem;
-    margin-bottom: 0.25rem;
-    border-bottom: 2px dashed var(--color-border);
-  }
-
-  .month-mark {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 14%, transparent);
-    flex-shrink: 0;
-  }
-
-  .month-count {
-    font-size: 11px;
-    color: var(--color-text-secondary);
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
-    padding: 2px 9px;
-    border-radius: 999px;
-    white-space: nowrap;
-  }
-
-  /* ===== 杂志卡片流：单列卡片，细分割线，标题/摘要/元信息三层次 ===== */
-  .mag-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-    padding-top: 1.1rem;
-  }
-
-  .mag-card {
-    --tone: var(--color-accent);
+  /* ——— 工具条 ——— */
+  .list-tools {
     border: 1px solid var(--color-border);
-    border-radius: 14px;
-    background: color-mix(in srgb, var(--color-surface) 92%, var(--color-bg));
-    overflow: hidden;
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s, border-color 0.22s;
-  }
-  .mag-card:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--tone) 55%, var(--color-border));
-    box-shadow: 0 10px 26px color-mix(in srgb, var(--tone) 14%, transparent), 0 2px 6px rgba(0, 0, 0, 0.05);
-  }
-
-  .mag-link {
-    display: flex;
-    align-items: stretch;
-    gap: 1.1rem;
-    padding: 1rem 1.1rem;
-    text-decoration: none;
-    color: var(--color-text);
-  }
-
-  /* 左侧缩略块：分类色 + 首字，代替封面图，充当视觉锚点 */
-  .mag-thumb {
-    position: relative;
-    flex-shrink: 0;
-    width: 92px;
-    height: 92px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    overflow: hidden;
+    border-radius: 18px;
     background:
-      radial-gradient(circle at 30% 22%, color-mix(in srgb, #fff 32%, transparent), transparent 62%),
-      linear-gradient(145deg, color-mix(in srgb, var(--tone) 88%, #fff), var(--tone));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .mag-card:hover .mag-thumb {
-    transform: scale(1.04) rotate(-2deg);
-  }
-  .mag-thumb-glyph {
-    font-family: 'Caveat', cursive;
-    font-size: 2.8rem;
-    font-weight: 700;
-    line-height: 1;
-    color: #fff;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-  }
-  .mag-thumb-corner {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 22px;
-    height: 22px;
-    background: color-mix(in srgb, #fff 78%, transparent);
-    clip-path: polygon(100% 0, 100% 100%, 0 0);
+      radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--color-accent) 10%, transparent) 0%, transparent 60%),
+      var(--color-surface);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.05), 10px 12px 26px rgba(0, 0, 0, 0.06);
+    padding: 1.1rem 1.15rem 0.9rem;
   }
 
-  .mag-body {
-    flex: 1;
-    min-width: 0;
+  .lt-row {
     display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .mag-top {
-    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     align-items: center;
-    gap: 0.45rem;
-    font-size: 0.72rem;
-  }
-  .mag-cat {
-    color: var(--cat-tone, var(--tone));
-    font-weight: 700;
-  }
-  .mag-dot {
-    color: var(--color-text-secondary);
-    opacity: 0.5;
-  }
-  .mag-date {
-    font-family: 'JetBrains Mono', monospace;
-    color: var(--color-text-secondary);
-    opacity: 0.8;
   }
 
-  .mag-title {
-    font-size: 1.05rem;
-    font-weight: 600;
-    line-height: 1.45;
-    color: var(--color-text);
-    transition: color 0.2s;
-  }
-  .mag-card:hover .mag-title {
-    color: var(--tone);
-  }
-  .mag-num {
-    font-style: italic;
-    font-weight: 700;
-    color: var(--tone);
-  }
-
-  .mag-desc {
-    font-size: 0.82rem;
-    line-height: 1.6;
-    color: var(--color-text-secondary);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .mag-foot {
+  .lt-search {
+    position: relative;
+    flex: 1 1 260px;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    margin-top: auto;
-    padding-top: 0.15rem;
-    font-size: 0.72rem;
-  }
-  .mag-tag {
-    color: var(--color-text-secondary);
-    opacity: 0.75;
-  }
-  .mag-read {
-    margin-left: auto;
-    color: var(--tone);
-    font-weight: 600;
-    opacity: 0;
-    transform: translateX(-6px);
-    transition: opacity 0.22s, transform 0.22s;
-  }
-  .mag-card:hover .mag-read {
-    opacity: 1;
-    transform: translateX(0);
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg);
+    transition: border-color 0.2s, box-shadow 0.2s;
   }
 
-  @media (max-width: 640px) {
-    .mag-link {
-      gap: 0.8rem;
-      padding: 0.85rem;
+  .lt-search:focus-within {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
+  }
+
+  .lt-search-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+  }
+
+  .lt-search input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    outline: none;
+    font-size: 0.95rem;
+    color: var(--color-text);
+  }
+
+  .lt-clear {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+    color: var(--color-text-secondary);
+  }
+
+  .lt-side {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .lt-btn {
+    padding: 0.5rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    font-size: 0.85rem;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s;
+  }
+
+  .lt-btn:hover {
+    transform: translateY(-2px) rotate(-1deg);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .lt-btn-accent {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #fff;
+  }
+
+  .lt-btn-accent:hover {
+    color: #fff;
+    filter: brightness(1.06);
+  }
+
+  .lt-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.9rem;
+  }
+
+  .lt-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    border: 1px dashed var(--color-border);
+    background: transparent;
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s, background-color 0.2s;
+  }
+
+  .lt-chip span {
+    font-family: 'Caveat', cursive;
+    font-size: 1rem;
+    color: var(--color-accent);
+  }
+
+  .lt-chip:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .lt-chip.active {
+    border-style: solid;
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-text);
+  }
+
+  .lt-count {
+    margin-top: 0.75rem;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+  }
+
+  /* ——— 年份分组 + 便签墙 ——— */
+  .year-block {
+    margin-bottom: 2rem;
+  }
+
+  .year-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.7rem;
+    margin-bottom: 1rem;
+  }
+
+  .year-num {
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--color-accent);
+    font-weight: 700;
+  }
+
+  .year-count {
+    font-size: 0.75rem;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+
+  .year-line {
+    flex: 1;
+    height: 0;
+    border-top: 2px dashed var(--color-border);
+    transform: translateY(-4px);
+  }
+
+  .post-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.15rem;
+    align-items: start;
+  }
+
+  @media (min-width: 720px) {
+    .post-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .mag-thumb {
-      width: 68px;
-      height: 68px;
+  }
+
+  @media (min-width: 1100px) {
+    .post-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .mag-thumb-glyph {
-      font-size: 2rem;
-    }
-    .mag-title {
-      font-size: 0.96rem;
-    }
-    .mag-desc {
-      -webkit-line-clamp: 2;
-      font-size: 0.78rem;
-    }
+  }
+
+  .post-cell .note-card {
+    margin-bottom: 0;
+    height: 100%;
+  }
+
+  .wall-empty {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--color-text-secondary);
+  }
+
+  /* ——— 台历折叠 ——— */
+  .cal-details {
+    border: 1px dashed var(--color-border);
+    border-radius: 18px;
+    padding: 0.4rem 0.9rem;
+    background: var(--color-surface);
+  }
+
+  .cal-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.6rem;
+    cursor: pointer;
+    padding: 0.5rem 0.2rem;
+    list-style: none;
+  }
+
+  .cal-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .cal-summary-hint {
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+  }
+
+  .cal-details-body {
+    padding: 0.6rem 0 1rem;
   }
 </style>
