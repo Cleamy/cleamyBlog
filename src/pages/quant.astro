@@ -102,7 +102,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
             <thead>
               <tr>
                 <th>名称</th><th>现价</th><th>近 5 日</th><th>近 20 日</th><th>近 60 日</th>
-                <th class="q-hide-sm">近 120 日</th><th>60 日走势</th><th>评分</th><th>评级</th>
+                <th class="q-hide-sm">近 120 日</th><th class="q-hide-sm">60 日走势</th><th>评分</th><th>评级</th>
               </tr>
             </thead>
             <tbody data-q-perf></tbody>
@@ -576,6 +576,11 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
       height: 26px;
     }
 
+    :global(.q-spark-m) {
+      display: none;
+      margin-top: 0.35rem;
+    }
+
     :global(.q-na) {
       color: var(--color-text-secondary);
       font-size: 12px;
@@ -773,6 +778,11 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
     @media (max-width: 640px) {
       :global(.q-hide-sm) {
         display: none;
+      }
+
+      :global(.q-spark-m) {
+        display: block;
+        max-width: 12rem;
       }
     }
   </style>

@@ -531,14 +531,15 @@
           '<td colspan="7" class="q-empty">' + (histDone[r.id] ? '暂无历史数据' : '加载中…') + '</td></tr>';
       }
       var closes = hist[r.id].slice(-60).map(function (b) { return b.c; });
+      var line = spark(closes, 96, 26);
       return '<tr data-q-detail="' + esc(r.id) + '" class="q-row">' +
-        '<td>' + name + '</td>' +
+        '<td>' + name + '<div class="q-spark-m">' + line + '</div></td>' +
         '<td class="q-num">' + price + ' ' + chg + '</td>' +
         '<td class="q-num ' + cls(m.ret5) + '">' + pct(m.ret5) + '</td>' +
         '<td class="q-num ' + cls(m.ret20) + '">' + pct(m.ret20) + '</td>' +
         '<td class="q-num ' + cls(m.ret60) + '">' + pct(m.ret60) + '</td>' +
         '<td class="q-num q-hide-sm ' + cls(m.ret120) + '">' + pct(m.ret120) + '</td>' +
-        '<td class="q-spark-cell">' + spark(closes, 96, 26) + '</td>' +
+        '<td class="q-spark-cell q-hide-sm">' + line + '</td>' +
         '<td class="q-num q-score ' + ratingCls(r.s) + '">' + (r.s == null ? '--' : r.s) + '</td>' +
         '<td class="q-num ' + ratingCls(r.s) + '">' + rating(r.s) + '</td>' +
         '</tr>';
@@ -707,15 +708,16 @@
       };
       var ex = fundExtraOf(r.FCODE);
       var nav = ex && ex.nav ? ex.nav.map(function (p) { return p[1]; }) : null;
+      var line = spark(nav, 96, 26);
       return '<tr>' +
         '<td class="q-code">' + esc(r.FCODE) + '</td>' +
-        '<td>' + esc(r.SHORTNAME) + '</td>' +
+        '<td>' + esc(r.SHORTNAME) + '<div class="q-spark-m">' + line + '</div></td>' +
         '<td><span class="q-type">' + esc(fundTypeOf(r.FCODE)) + '</span></td>' +
         '<td class="q-num">' + fmt(r.NAV, 4) + '</td>' +
         '<td class="q-num ' + (hasChg ? cls(chg) : 'q-flat') + '">' + (hasChg ? sign(chg) + '%' : '--') + '</td>' +
         cell('Y', 20) + cell('1N', 60) + cell('JN', 60) +
         '<td class="q-num q-hide-sm">' + rankText(r.FCODE) + '</td>' +
-        '<td class="q-spark-cell q-hide-sm">' + spark(nav, 96, 26) + '</td>' +
+        '<td class="q-spark-cell q-hide-sm">' + line + '</td>' +
         '<td class="q-num q-score ' + ratingCls(s) + '" style="' + heatScore(s) + '">' + (s == null ? '--' : s) + '</td>' +
         '<td>' + (custom ? '<button type="button" class="q-del" data-fund-del="' + esc(r.FCODE) + '" aria-label="删除">×</button>' : '') + '</td>' +
         '</tr>';
