@@ -1,0 +1,446 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import { funds } from '../data/funds';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const fundTypes = [...new Set(funds.map((f) => f.type))];
+---
+
+<BaseLayout
+  title="量化看板"
+  description="实时行情、自选股、基金观察清单与财经快讯，全部在浏览器本地聚合公开数据，不构成任何投资建议。"
+  canonical={`${base}/quant/`}
+>
+  <div id="quant-root">
+    <PageHero
+      eyebrow="Quant"
+      title="量化看板"
+      subtitle="大盘指数、自选股实时行情、基金观察清单和财经快讯，数据在浏览器里直接聚合公开行情接口。"
+      stats={[{ label: '个指数', value: 8 }, { label: '只观察基金', value: funds.length }]}
+    >
+      <div class="max-w-2xl">
+        <div class="q-controls">
+          <label class="q-ctrl">
+            <span>自动刷新</span>
+            <select class="tool-select" data-q-interval>
+              <option value="15">每 15 秒</option>
+              <option value="30">每 30 秒</option>
+              <option value="60">每 1 分钟</option>
+              <option value="300">每 5 分钟</option>
+              <option value="0">手动</option>
+            </select>
+          </label>
+          <button type="button" class="tool-btn" data-q-refresh>立即刷新</button>
+          <span class="q-status" data-q-status>正在加载行情…</span>
+        </div>
+        <p class="q-note">
+          行情来自东方财富公开接口（不可用时自动切换腾讯财经），基金净值来自天天基金，快讯来自新浪财经 7×24 直播。数据可能存在延迟或误差，
+          <strong>本页只做数据展示，不构成任何投资建议</strong>，据此操作风险自负。
+        </p>
+      </div>
+    </PageHero>
+
+    <section class="container-page pb-20">
+      <section class="mb-10">
+        <h2 class="font-hand text-2xl text-accent mb-4">大盘指数</h2>
+        <div class="q-indices" data-q-indices>
+          <div class="q-idx"><div class="q-idx-name">加载中…</div><div class="q-idx-price">--</div></div>
+        </div>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">自选股</h2>
+          <div class="q-search-wrap">
+            <input type="search" class="tool-input q-search" data-q-search placeholder="搜索代码或名称添加自选，如 600519 / 茅台" autocomplete="off" />
+            <div class="q-suggest" data-q-suggest hidden></div>
+          </div>
+        </div>
+        <div class="paper-card q-table-wrap">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>代码</th><th>名称</th><th>现价</th><th>涨跌</th><th>涨跌幅</th>
+                <th class="q-hide-sm">最高 / 最低</th><th class="q-hide-sm">成交额</th><th></th>
+              </tr>
+            </thead>
+            <tbody data-q-watch></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">基金观察清单</h2>
+          <div class="q-fund-tools">
+            <select class="tool-select" data-q-fsort aria-label="排序">
+              <option value="chg-desc">日涨跌：从高到低</option>
+              <option value="chg-asc">日涨跌：从低到高</option>
+              <option value="nav-desc">单位净值：从高到低</option>
+              <option value="code">按代码</option>
+            </select>
+            <input type="search" class="tool-input q-fund-add" data-q-fund-add placeholder="输入 6 位基金代码回车添加" />
+          </div>
+        </div>
+        <div class="tool-chips q-chips" role="tablist" aria-label="按基金类型筛选">
+          <button type="button" class="tool-chip active" data-q-ftype="" role="tab" aria-selected="true">全部</button>
+          {fundTypes.map((t) => (
+            <button type="button" class="tool-chip" data-q-ftype={t} role="tab" aria-selected="false">{t}</button>
+          ))}
+        </div>
+        <div class="paper-card q-table-wrap">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>代码</th><th>名称</th><th>类型</th><th>单位净值</th><th>日涨跌</th>
+                <th class="q-hide-sm">累计净值</th><th class="q-hide-sm">净值日期</th><th></th>
+              </tr>
+            </thead>
+            <tbody data-q-funds>
+              <tr><td colspan="8" class="q-empty">正在加载基金净值…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="q-note mt-3">
+          清单里的基金只是常见的观察样本，按类型和涨跌排序是为了方便对比，
+          <strong>不代表推荐买入</strong>。基金有风险，历史业绩不预示未来表现。
+        </p>
+      </section>
+
+      <section>
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">财经快讯</h2>
+          <input type="search" class="tool-input q-news-kw" data-q-news-kw placeholder="在快讯里筛选关键词" />
+        </div>
+        <div class="paper-card p-4 md:p-5">
+          <ul class="q-news" data-q-news>
+            <li class="q-empty">正在加载快讯…</li>
+          </ul>
+        </div>
+      </section>
+    </section>
+
+    <script type="application/json" id="quant-funds" set:html={JSON.stringify(funds)} />
+  </div>
+
+  <script src={`${base}/js/quant.js`} defer></script>
+
+  <style>
+    .q-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .q-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+
+    .q-ctrl .tool-select {
+      margin-bottom: 0;
+    }
+
+    :global(.q-status) {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-status.is-error) {
+      color: #b4451f;
+    }
+
+    .q-note {
+      margin-top: 0.75rem;
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--color-text-secondary);
+    }
+
+    .q-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .q-head h2 {
+      margin: 0;
+    }
+
+    .q-search-wrap {
+      position: relative;
+      width: min(22rem, 100%);
+    }
+
+    .q-search,
+    .q-fund-add,
+    .q-news-kw {
+      margin-bottom: 0;
+    }
+
+    .q-fund-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .q-fund-tools .tool-select {
+      margin-bottom: 0;
+    }
+
+    .q-fund-add,
+    .q-news-kw {
+      width: min(16rem, 100%);
+    }
+
+    .q-chips {
+      margin: 0 0 0.85rem;
+    }
+
+    .tool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .tool-chip {
+      border: 1px dashed var(--color-border);
+      background: var(--color-surface);
+      color: var(--color-text-secondary);
+      font-size: 0.78rem;
+      line-height: 1;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+    }
+
+    .tool-chip:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .tool-chip.active {
+      border-style: solid;
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    :global(.q-suggest) {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      max-height: 18rem;
+      overflow-y: auto;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      background: var(--color-surface);
+      box-shadow: 0 12px 28px rgba(40, 32, 22, 0.18);
+    }
+
+    :global(.q-sug) {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: none;
+      border-bottom: 1px dashed var(--color-border);
+      background: transparent;
+      color: var(--color-text);
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    :global(.q-sug:hover) {
+      background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    }
+
+    :global(.q-sug-type) {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-sug-empty) {
+      padding: 0.6rem 0.75rem;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+
+    .q-indices {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+      gap: 0.75rem;
+    }
+
+    :global(.q-idx) {
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      background: var(--color-surface);
+    }
+
+    :global(.q-idx-name) {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-idx-price) {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-family: "JetBrains Mono", monospace;
+      margin-top: 0.2rem;
+    }
+
+    :global(.q-idx-chg) {
+      font-size: 12px;
+      font-family: "JetBrains Mono", monospace;
+      margin-top: 0.15rem;
+    }
+
+    .q-table-wrap {
+      overflow-x: auto;
+      padding: 0.25rem 0.5rem;
+    }
+
+    .q-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .q-table th {
+      text-align: left;
+      font-weight: 500;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      padding: 0.6rem 0.6rem;
+      border-bottom: 1px dashed var(--color-border);
+      white-space: nowrap;
+    }
+
+    .q-table td {
+      padding: 0.6rem 0.6rem;
+      border-bottom: 1px dashed var(--color-border);
+      vertical-align: middle;
+    }
+
+    .q-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    :global(.q-num) {
+      font-family: "JetBrains Mono", monospace;
+      white-space: nowrap;
+    }
+
+    :global(.q-code) {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+    }
+
+    :global(.q-up) {
+      color: #c0392b;
+    }
+
+    :global(.q-down) {
+      color: #1e8449;
+    }
+
+    :global(.q-flat) {
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-type) {
+      display: inline-block;
+      font-size: 11px;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+      margin-right: 0.4rem;
+      white-space: nowrap;
+    }
+
+    :global(.q-del) {
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--color-text-secondary);
+      width: 1.6rem;
+      height: 1.6rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    :global(.q-del:hover) {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    :global(.q-empty) {
+      padding: 1.2rem 0.6rem;
+      text-align: center;
+      color: var(--color-text-secondary);
+      font-size: 13px;
+    }
+
+    :global(.q-news) {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    :global(.q-news-item) {
+      display: flex;
+      gap: 0.85rem;
+      padding: 0.7rem 0;
+      border-bottom: 1px dashed var(--color-border);
+    }
+
+    :global(.q-news-item:last-child) {
+      border-bottom: none;
+    }
+
+    :global(.q-news-time) {
+      flex: 0 0 3rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      padding-top: 0.15rem;
+    }
+
+    :global(.q-news-body) {
+      font-size: 13px;
+      line-height: 1.75;
+    }
+
+    :global(.q-news-link) {
+      margin-left: 0.5rem;
+      font-size: 12px;
+      color: var(--color-accent);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 640px) {
+      :global(.q-hide-sm) {
+        display: none;
+      }
+    }
+  </style>
+</BaseLayout>
