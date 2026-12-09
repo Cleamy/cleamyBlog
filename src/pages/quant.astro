@@ -35,8 +35,9 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
           <button type="button" class="tool-btn" data-q-refresh>立即刷新</button>
           <span class="q-status" data-q-status>正在加载行情…</span>
         </div>
+        <div class="q-health-row" data-q-health></div>
         <p class="q-note">
-          行情来自东方财富公开接口（不可用时自动切换腾讯财经），基金净值来自天天基金，快讯来自新浪财经 7×24 直播。数据可能存在延迟或误差，
+          行情来自东方财富公开接口（不可用时自动切换腾讯财经），K 线来自新浪（不可用时切换东方财富），基金净值来自天天基金，快讯来自新浪财经 7×24 直播（不可用时切换东方财富）。上方会显示每个数据源的实际状态。数据可能存在延迟或误差，
           <strong>本页只做数据展示，不构成任何投资建议</strong>，据此操作风险自负。
         </p>
       </div>
@@ -44,7 +45,16 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
 
     <section class="container-page pb-20">
       <section class="mb-10">
-        <h2 class="font-hand text-2xl text-accent mb-4">大盘指数</h2>
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">大盘指数</h2>
+          <div class="q-fund-tools">
+            <div class="q-search-wrap">
+              <input type="search" class="tool-input q-search" data-q-idx-search placeholder="搜索指数或代码添加，如 恒生 / 纳斯达克" autocomplete="off" />
+              <div class="q-suggest" data-q-idx-suggest hidden></div>
+            </div>
+            <button type="button" class="tool-btn" data-q-idx-reset>恢复默认</button>
+          </div>
+        </div>
         <div class="q-indices" data-q-indices>
           <div class="q-idx"><div class="q-idx-name">加载中…</div><div class="q-idx-price">--</div></div>
         </div>
@@ -81,17 +91,57 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
           <table class="q-table q-mx">
             <thead>
               <tr>
-                <th>名称</th><th>5 日</th><th>20 日</th><th>60 日</th>
-                <th>年化波动</th><th>最大回撤</th><th>RSI14</th><th>量比</th><th>均线</th><th>评分</th>
+                <th data-q-msort="name">名称</th>
+                <th data-q-msort="ret5">5 日</th>
+                <th data-q-msort="ret20">20 日</th>
+                <th data-q-msort="ret60">60 日</th>
+                <th data-q-msort="ret120">120 日</th>
+                <th data-q-msort="annRet">年化收益</th>
+                <th data-q-msort="vol20">年化波动</th>
+                <th data-q-msort="mdd">最大回撤</th>
+                <th data-q-msort="sharpe">夏普</th>
+                <th data-q-msort="rsi14">RSI14</th>
+                <th data-q-msort="kdjJ">KDJ-J</th>
+                <th data-q-msort="macdHist">MACD</th>
+                <th data-q-msort="vr">量比</th>
+                <th data-q-msort="trend">均线</th>
+                <th data-q-msort="score">评分</th>
               </tr>
             </thead>
             <tbody data-q-matrix></tbody>
           </table>
         </div>
         <p class="q-note mt-3">
-          评分 = 20 日动量 25% + 60 日动量 15% + 均线趋势 20% + 波动率 15% + 最大回撤 10% + RSI 10% + 量比 5%，
+          点表头可以按任意一列排序。评分 = 20 日动量 25% + 60 日动量 15% + 均线趋势 20% + 波动率 15% + 最大回撤 10% + RSI 10% + 量比 5%；
+          夏普比率按无风险利率 2% 估算，MACD 为 12/26/9，KDJ 为 9/3/3。
           全部由浏览器本地计算，<strong>只是历史数据的统计描述，不是买卖信号</strong>。
         </p>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">相关性矩阵</h2>
+          <span class="q-status">日收益率的皮尔逊相关系数</span>
+        </div>
+        <div class="paper-card q-table-wrap lively-skip">
+          <div class="q-corr" data-q-corr>
+            <div class="q-empty">指标计算完成后这里会显示相关性矩阵。</div>
+          </div>
+        </div>
+        <p class="q-note mt-3">越接近 1 说明两个标的涨跌越同步，越接近 -1 说明走势越相反。分散配置关注的是低相关，而不是低波动。</p>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">风险收益散点</h2>
+          <span class="q-status">横轴年化波动，纵轴年化收益</span>
+        </div>
+        <div class="paper-card q-chart-card lively-skip">
+          <div class="q-scatter" data-q-scatter>
+            <div class="q-empty">指标计算完成后这里会画出风险收益散点。</div>
+          </div>
+        </div>
+        <p class="q-note mt-3">越靠左上越好（收益高、波动低），但这是历史区间的事，不代表未来。点图上的点可以打开该标的的量化详情。</p>
       </section>
 
       <section class="mb-10">
@@ -124,7 +174,11 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
               <option value="nav-desc">单位净值：从高到低</option>
               <option value="code">按代码</option>
             </select>
-            <input type="search" class="tool-input q-fund-add" data-q-fund-add placeholder="输入 6 位基金代码回车添加" />
+            <div class="q-search-wrap">
+              <input type="search" class="tool-input q-fund-add" data-q-fund-add placeholder="搜索基金名称或代码添加，如 110011 / 易方达" autocomplete="off" />
+              <div class="q-suggest" data-q-fund-suggest hidden></div>
+            </div>
+            <button type="button" class="tool-btn" data-q-fund-reset>恢复默认清单</button>
           </div>
         </div>
         <div class="tool-chips q-chips" role="tablist" aria-label="按基金类型筛选">
@@ -149,6 +203,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
         </div>
         <p class="q-note mt-3">
           基金净值是隔天的，所以这里重点看阶段涨幅、同类排名和一年净值走势。
+          可以直接搜名称或代码把自己持有的基金加进来，也可以删掉不看的；“恢复默认清单”会把删掉的内置基金找回来。
           清单里的基金只是常见的观察样本，<strong>不代表推荐买入</strong>。基金有风险，历史业绩不预示未来表现。
         </p>
       </section>
@@ -162,7 +217,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
             <thead>
               <tr>
                 <th>名称</th><th>近 1 月</th><th>近 3 月</th><th>近 6 月</th><th>近 1 年</th><th>今年来</th>
-                <th>同类排名</th><th>年化波动</th><th>最大回撤</th>
+                <th>同类排名</th><th>年化收益</th><th>年化波动</th><th>最大回撤</th><th>夏普</th>
                 <th>选证能力</th><th>收益率</th><th>抗风险</th><th>稳定性</th><th>择时能力</th><th>评分</th>
               </tr>
             </thead>
@@ -191,7 +246,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
 
     <div class="q-modal" data-q-detail-modal hidden>
       <div class="q-modal-backdrop" data-q-detail-close></div>
-      <div class="q-modal-dialog" role="dialog" aria-modal="true" aria-label="量化详情" tabindex="-1">
+      <div class="q-modal-dialog q-modal-wide" role="dialog" aria-modal="true" aria-label="量化详情" tabindex="-1">
         <div class="q-modal-head">
           <div class="q-d-title">
             <span class="q-d-name" data-q-d-name></span>
@@ -205,6 +260,11 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
           <span class="q-d-score" data-q-d-score>--</span>
         </div>
         <div class="q-d-spark" data-q-d-spark></div>
+        <div class="q-d-ranges">
+          <button type="button" class="tool-chip" data-q-d-range="60">近 60 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="130">近 130 日</button>
+          <span class="q-legend"><i class="q-lg-ma5"></i>MA5 <i class="q-lg-ma20"></i>MA20 <i class="q-lg-up"></i>涨 <i class="q-lg-dn"></i>跌</span>
+        </div>
         <div class="q-d-grid" data-q-d-grid></div>
         <p class="q-note">指标基于最近 130 个交易日的收盘价在浏览器本地计算，仅供参考，不构成投资建议。</p>
       </div>
@@ -582,6 +642,156 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
       margin-top: 0.35rem;
     }
 
+    :global(.q-health-row) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.7rem;
+    }
+
+    :global(.q-health) {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 11px;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-health i) {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    :global(.q-health.is-ok) {
+      color: #1e8449;
+    }
+
+    :global(.q-health.is-bad) {
+      color: #b4451f;
+      border-color: currentColor;
+    }
+
+    :global(.q-health.is-wait) {
+      opacity: 0.7;
+    }
+
+    :global(.q-idx) {
+      cursor: pointer;
+    }
+
+    :global(.q-idx-del) {
+      float: right;
+      width: 1.2rem;
+      height: 1.2rem;
+      font-size: 0.7rem;
+    }
+
+    :global(.q-sub) {
+      font-size: 11px;
+      color: var(--color-text-secondary);
+      margin-top: 0.1rem;
+    }
+
+    :global(.q-corr-table) {
+      border-collapse: collapse;
+      font-size: 12px;
+      margin: 0.25rem auto;
+    }
+
+    :global(.q-corr-table th) {
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      padding: 0.35rem 0.5rem;
+      white-space: nowrap;
+    }
+
+    :global(.q-corr-table td) {
+      padding: 0.35rem 0.5rem;
+      text-align: right;
+      border: 1px solid var(--color-border);
+    }
+
+    .q-chart-card {
+      padding: 0.75rem;
+    }
+
+    :global(.q-scatter svg) {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    :global(.q-ax) {
+      font-size: 10px;
+      fill: currentColor;
+      opacity: 0.65;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    :global(.q-dot) {
+      cursor: pointer;
+    }
+
+    :global(.q-kline) {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .q-d-ranges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .q-legend {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    .q-legend i {
+      display: inline-block;
+      width: 0.7rem;
+      height: 0.2rem;
+      margin: 0 0.15rem 0 0.4rem;
+      vertical-align: middle;
+    }
+
+    .q-lg-ma5 { background: #e67e22; }
+    .q-lg-ma20 { background: #2980b9; }
+    .q-lg-up { background: #c0392b; height: 0.5rem !important; }
+    .q-lg-dn { background: #1e8449; height: 0.5rem !important; }
+
+    :global(.q-mx th[data-q-msort]) {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    :global(.q-mx th[data-q-msort]:hover) {
+      color: var(--color-accent);
+    }
+
+    :global(.q-mx th.is-sorted) {
+      color: var(--color-accent);
+      font-weight: 700;
+    }
+
+    :global(.q-mx th.is-sorted[data-dir="desc"])::after {
+      content: " ↓";
+    }
+
+    :global(.q-mx th.is-sorted[data-dir="asc"])::after {
+      content: " ↑";
+    }
+
     :global(.q-na) {
       color: var(--color-text-secondary);
       font-size: 12px;
@@ -715,7 +925,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
 
     :global(.q-d-spark svg) {
       width: 100%;
-      height: 150px;
+      height: auto;
       display: block;
     }
 
