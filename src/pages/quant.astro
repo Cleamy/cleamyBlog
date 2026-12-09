@@ -57,7 +57,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
             <div class="q-suggest" data-q-suggest hidden></div>
           </div>
         </div>
-        <div class="paper-card q-table-wrap">
+        <div class="paper-card q-table-wrap lively-skip">
           <table class="q-table">
             <thead>
               <tr>
@@ -68,6 +68,47 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
             <tbody data-q-watch></tbody>
           </table>
         </div>
+        <p class="q-note mt-3">点任意一行可以打开量化详情：近 130 个交易日走势、动量、波动率、最大回撤、RSI、均线和综合评分。</p>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">量化矩阵</h2>
+          <span class="q-status" data-q-mstatus>正在计算指标…</span>
+        </div>
+        <div class="paper-card q-table-wrap lively-skip">
+          <table class="q-table q-mx">
+            <thead>
+              <tr>
+                <th>名称</th><th>5 日</th><th>20 日</th><th>60 日</th>
+                <th>年化波动</th><th>最大回撤</th><th>RSI14</th><th>量比</th><th>均线</th><th>评分</th>
+              </tr>
+            </thead>
+            <tbody data-q-matrix></tbody>
+          </table>
+        </div>
+        <p class="q-note mt-3">
+          评分 = 20 日动量 25% + 60 日动量 15% + 均线趋势 20% + 波动率 15% + 最大回撤 10% + RSI 10% + 量比 5%，
+          全部由浏览器本地计算，<strong>只是历史数据的统计描述，不是买卖信号</strong>。
+        </p>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">近期表现</h2>
+        </div>
+        <div class="paper-card q-table-wrap lively-skip">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>名称</th><th>现价</th><th>近 5 日</th><th>近 20 日</th><th>近 60 日</th>
+                <th class="q-hide-sm">近 120 日</th><th>60 日走势</th><th>评分</th><th>评级</th>
+              </tr>
+            </thead>
+            <tbody data-q-perf></tbody>
+          </table>
+        </div>
+        <p class="q-note mt-3">指数和自选股放在一起对比，走势线是最近 60 个交易日的收盘价。</p>
       </section>
 
       <section class="mb-10">
@@ -77,6 +118,8 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
             <select class="tool-select" data-q-fsort aria-label="排序">
               <option value="chg-desc">日涨跌：从高到低</option>
               <option value="chg-asc">日涨跌：从低到高</option>
+              <option value="score">量化评分：从高到低</option>
+              <option value="y1">近 1 年：从高到低</option>
               <option value="nav-desc">单位净值：从高到低</option>
               <option value="code">按代码</option>
             </select>
@@ -89,22 +132,45 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
             <button type="button" class="tool-chip" data-q-ftype={t} role="tab" aria-selected="false">{t}</button>
           ))}
         </div>
-        <div class="paper-card q-table-wrap">
+        <div class="paper-card q-table-wrap lively-skip">
           <table class="q-table">
             <thead>
               <tr>
                 <th>代码</th><th>名称</th><th>类型</th><th>单位净值</th><th>日涨跌</th>
-                <th class="q-hide-sm">累计净值</th><th class="q-hide-sm">净值日期</th><th></th>
+                <th>近 1 月</th><th>近 1 年</th><th>今年来</th>
+                <th class="q-hide-sm">同类排名</th><th class="q-hide-sm">1 年走势</th><th>评分</th><th></th>
               </tr>
             </thead>
             <tbody data-q-funds>
-              <tr><td colspan="8" class="q-empty">正在加载基金净值…</td></tr>
+              <tr><td colspan="12" class="q-empty">正在加载基金净值…</td></tr>
             </tbody>
           </table>
         </div>
         <p class="q-note mt-3">
-          清单里的基金只是常见的观察样本，按类型和涨跌排序是为了方便对比，
-          <strong>不代表推荐买入</strong>。基金有风险，历史业绩不预示未来表现。
+          基金净值是隔天的，所以这里重点看阶段涨幅、同类排名和一年净值走势。
+          清单里的基金只是常见的观察样本，<strong>不代表推荐买入</strong>。基金有风险，历史业绩不预示未来表现。
+        </p>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">基金量化矩阵</h2>
+        </div>
+        <div class="paper-card q-table-wrap lively-skip">
+          <table class="q-table q-mx">
+            <thead>
+              <tr>
+                <th>名称</th><th>近 1 月</th><th>近 3 月</th><th>近 6 月</th><th>近 1 年</th><th>今年来</th>
+                <th>同类排名</th><th>年化波动</th><th>最大回撤</th>
+                <th>选证能力</th><th>收益率</th><th>抗风险</th><th>稳定性</th><th>择时能力</th><th>评分</th>
+              </tr>
+            </thead>
+            <tbody data-q-fmatrix></tbody>
+          </table>
+        </div>
+        <p class="q-note mt-3">
+          基金评分 = 近 1 月 15% + 近 3 月 15% + 近 6 月 10% + 近 1 年 15% + 同类排名 15% + 波动风险 10% + 五维能力均分 20%。
+          阶段涨幅、排名和五维能力来自天天基金，波动与回撤按近一年净值本地计算。
         </p>
       </section>
 
@@ -113,13 +179,52 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
           <h2 class="font-hand text-2xl text-accent">财经快讯</h2>
           <input type="search" class="tool-input q-news-kw" data-q-news-kw placeholder="在快讯里筛选关键词" />
         </div>
-        <div class="paper-card p-4 md:p-5">
+        <div class="paper-card p-4 md:p-5 lively-skip">
           <ul class="q-news" data-q-news>
             <li class="q-empty">正在加载快讯…</li>
           </ul>
         </div>
+        <p class="q-note mt-3">点快讯正文会在弹窗里直接打开原文；如果对方页面禁止内嵌，可以用“新窗口”打开。</p>
       </section>
     </section>
+
+    <div class="q-modal" data-q-detail-modal hidden>
+      <div class="q-modal-backdrop" data-q-detail-close></div>
+      <div class="q-modal-dialog" role="dialog" aria-modal="true" aria-label="量化详情" tabindex="-1">
+        <div class="q-modal-head">
+          <div class="q-d-title">
+            <span class="q-d-name" data-q-d-name></span>
+            <span class="q-code" data-q-d-code></span>
+          </div>
+          <button type="button" class="q-modal-close" data-q-detail-close aria-label="关闭">×</button>
+        </div>
+        <div class="q-d-top">
+          <span class="q-d-price" data-q-d-price>--</span>
+          <span class="q-d-chg" data-q-d-chg>--</span>
+          <span class="q-d-score" data-q-d-score>--</span>
+        </div>
+        <div class="q-d-spark" data-q-d-spark></div>
+        <div class="q-d-grid" data-q-d-grid></div>
+        <p class="q-note">指标基于最近 130 个交易日的收盘价在浏览器本地计算，仅供参考，不构成投资建议。</p>
+      </div>
+    </div>
+
+    <div class="q-modal" data-q-news-modal hidden>
+      <div class="q-modal-backdrop" data-q-news-close></div>
+      <div class="q-modal-dialog q-modal-wide" role="dialog" aria-modal="true" aria-label="快讯详情" tabindex="-1">
+        <div class="q-modal-head">
+          <span class="q-d-name" data-q-news-title>快讯详情</span>
+          <span class="q-modal-actions">
+            <a class="tool-btn" data-q-news-open target="_blank" rel="noopener noreferrer">新窗口打开 ↗</a>
+            <button type="button" class="q-modal-close" data-q-news-close aria-label="关闭">×</button>
+          </span>
+        </div>
+        <div class="q-frame-wrap">
+          <div class="q-frame-loading" data-q-news-loading>正在加载原文…</div>
+          <iframe class="q-frame" data-q-news-frame title="快讯原文" referrerpolicy="no-referrer"></iframe>
+        </div>
+      </div>
+    </div>
 
     <script type="application/json" id="quant-funds" set:html={JSON.stringify(funds)} />
   </div>
@@ -323,7 +428,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
       font-size: 13px;
     }
 
-    .q-table th {
+    :global(.q-table) th {
       text-align: left;
       font-weight: 500;
       font-size: 12px;
@@ -333,13 +438,13 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
       white-space: nowrap;
     }
 
-    .q-table td {
+    :global(.q-table) td {
       padding: 0.6rem 0.6rem;
       border-bottom: 1px dashed var(--color-border);
       vertical-align: middle;
     }
 
-    .q-table tr:last-child td {
+    :global(.q-table) tr:last-child td {
       border-bottom: none;
     }
 
@@ -435,6 +540,234 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
       font-size: 12px;
       color: var(--color-accent);
       white-space: nowrap;
+    }
+
+    :global(.q-news-text) {
+      border: none;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    :global(.q-news-text:hover) {
+      color: var(--color-accent);
+    }
+
+    :global(.q-row) {
+      cursor: pointer;
+    }
+
+    :global(.q-row:hover td) {
+      background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    }
+
+    :global(.q-spark-cell) {
+      width: 6.5rem;
+      line-height: 0;
+    }
+
+    :global(.q-spark) {
+      display: block;
+      width: 100%;
+      height: 26px;
+    }
+
+    :global(.q-na) {
+      color: var(--color-text-secondary);
+      font-size: 12px;
+    }
+
+    :global(.q-score) {
+      font-weight: 700;
+    }
+
+    :global(.q-mx) th,
+    :global(.q-mx) td {
+      text-align: right;
+    }
+
+    :global(.q-mx) th:first-child,
+    :global(.q-mx) td:first-child {
+      text-align: left;
+    }
+
+    :global(.q-modal) {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    :global(.q-modal[hidden]) {
+      display: none;
+    }
+
+    :global(.q-modal-backdrop) {
+      position: absolute;
+      inset: 0;
+      background: rgba(30, 24, 18, 0.55);
+      backdrop-filter: blur(2px);
+    }
+
+    :global(.q-modal-dialog) {
+      position: relative;
+      z-index: 1;
+      width: min(40rem, 100%);
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+      padding: 1rem 1.15rem 1.15rem;
+      border: 1px solid var(--color-border);
+      border-radius: 14px;
+      background: var(--color-surface);
+      box-shadow: 0 24px 60px rgba(30, 24, 18, 0.35);
+    }
+
+    :global(.q-modal-wide) {
+      width: min(60rem, 100%);
+    }
+
+    :global(.q-modal-head) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    :global(.q-modal-actions) {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    :global(.q-modal-close) {
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--color-text-secondary);
+      width: 1.9rem;
+      height: 1.9rem;
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    :global(.q-modal-close:hover) {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    :global(.q-d-title) {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    :global(.q-d-name) {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    :global(.q-d-top) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.75rem;
+      margin-bottom: 0.6rem;
+    }
+
+    :global(.q-d-price) {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    :global(.q-d-chg) {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+    }
+
+    :global(.q-d-score) {
+      margin-left: auto;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    :global(.q-d-spark) {
+      border: 1px dashed var(--color-border);
+      border-radius: 10px;
+      padding: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+
+    :global(.q-d-spark svg) {
+      width: 100%;
+      height: 150px;
+      display: block;
+    }
+
+    :global(.q-d-grid) {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    :global(.q-d-item) {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+    }
+
+    :global(.q-d-label) {
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-d-val) {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+    }
+
+    :global(.q-frame-wrap) {
+      position: relative;
+      height: min(70vh, 40rem);
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    :global(.q-frame) {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    :global(.q-frame-loading) {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: #666;
+      background: #fff;
+    }
+
+    :global(.q-frame-loading[hidden]) {
+      display: none;
     }
 
     @media (max-width: 640px) {
