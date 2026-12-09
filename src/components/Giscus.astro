@@ -32,6 +32,32 @@ const configured = Boolean(repoId && categoryId && !repoId.includes('placeholder
       <span>评论区</span>
     </h3>
 
+    <div class="gc-tools" data-gc-tools>
+      <span class="gc-tools-label">写作助手</span>
+      <button type="button" class="gc-btn" data-gc-open="emoji">😊 表情</button>
+      <button type="button" class="gc-btn" data-gc-open="image">🖼 图片</button>
+      <button type="button" class="gc-btn" data-gc-open="md">✎ Markdown</button>
+      <span class="gc-tip" data-gc-tip role="status" aria-live="polite"></span>
+    </div>
+
+    <div class="gc-panel" data-gc-panel="emoji" hidden>
+      <div class="gc-emojis" data-gc-emojis></div>
+    </div>
+
+    <div class="gc-panel" data-gc-panel="image" hidden>
+      <p class="gc-note">giscus 的输入框不支持直接上传图片，但可以贴图片链接。填好链接后复制 Markdown，再粘贴到评论框。</p>
+      <div class="gc-row">
+        <input type="url" class="gc-input" data-gc-img placeholder="https://example.com/xxx.png" />
+        <button type="button" class="gc-btn gc-btn-accent" data-gc-img-copy>复制 Markdown</button>
+      </div>
+      <p class="gc-note">小技巧：在 GitHub 网页端的讨论区里可以直接把图片拖进输入框上传，再把生成的链接贴过来。</p>
+    </div>
+
+    <div class="gc-panel" data-gc-panel="md" hidden>
+      <div class="gc-md" data-gc-md></div>
+      <p class="gc-note">点击即复制模板，粘贴到评论框后把占位文字替换掉即可。</p>
+    </div>
+
     <div id="giscus-container">
       <div id="giscus-loading" class="py-10 text-center text-[var(--color-text-secondary)]">
         <div class="inline-block w-8 h-8 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin mb-3"></div>
@@ -52,6 +78,126 @@ const configured = Boolean(repoId && categoryId && !repoId.includes('placeholder
 )}
 
 {configured && (
+  <style>
+    .gc-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .gc-tools-label {
+      font-size: 0.75rem;
+      color: var(--color-text-secondary);
+      margin-right: 0.2rem;
+    }
+
+    .gc-btn {
+      border: 1px dashed var(--color-border);
+      background: var(--color-surface);
+      color: var(--color-text);
+      font-size: 0.8rem;
+      line-height: 1;
+      padding: 0.4rem 0.7rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s;
+    }
+
+    .gc-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .gc-btn-accent {
+      border-style: solid;
+      border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .gc-tip {
+      font-size: 0.75rem;
+      color: var(--color-accent);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .gc-tip.is-on {
+      opacity: 1;
+    }
+
+    .gc-panel {
+      margin-bottom: 0.85rem;
+      padding: 0.75rem 0.85rem;
+      border: 1px dashed var(--color-border);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    }
+
+    .gc-panel[hidden] {
+      display: none;
+    }
+
+    .gc-emojis {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+
+    .gc-emoji {
+      border: none;
+      background: transparent;
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 0.3rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s;
+    }
+
+    .gc-emoji:hover {
+      transform: scale(1.25);
+      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    }
+
+    .gc-md {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .gc-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0.5rem 0;
+    }
+
+    .gc-input {
+      flex: 1 1 14rem;
+      min-width: 0;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-size: 0.85rem;
+    }
+
+    .gc-note {
+      font-size: 0.75rem;
+      line-height: 1.6;
+      color: var(--color-text-secondary);
+    }
+  </style>
+)}
+
+{configured && (
   <script is:inline>
     (function () {
       // 未配置时整块不渲染，脚本也不注入
@@ -61,6 +207,99 @@ const configured = Boolean(repoId && categoryId && !repoId.includes('placeholder
       var container = document.getElementById('giscus-container');
       var loading = document.getElementById('giscus-loading');
       var error = document.getElementById('giscus-error');
+
+      /* ——— 写作助手：giscus 的输入框在跨域 iframe 里，无法直接写入，所以统一走剪贴板 ——— */
+      var tools = root.querySelector('[data-gc-tools]');
+      var tip = root.querySelector('[data-gc-tip]');
+      var panels = Array.prototype.slice.call(root.querySelectorAll('[data-gc-panel]'));
+      var tipTimer = null;
+
+      function say(text) {
+        if (!tip) return;
+        tip.textContent = text;
+        tip.classList.add('is-on');
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(function () { tip.classList.remove('is-on'); }, 2200);
+      }
+
+      function copy(text, label) {
+        var frame = container.querySelector('iframe');
+        var done = function () {
+          if (frame) { try { frame.focus(); } catch (e) {} }
+          say('已复制 ' + label + '，按 ⌘/Ctrl + V 粘贴到评论框');
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+        } else {
+          fallbackCopy(text, done);
+        }
+      }
+
+      function fallbackCopy(text, done) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { say('复制失败，请手动输入'); }
+        ta.remove();
+      }
+
+      var EMOJIS = ['😀','😄','😂','🥹','😊','😍','🤔','😅','🙃','😭','🥳','😎','🤯','👍','👏','🙌','🤝','🙏','💪','🎉','🔥','✨','💯','❤️','💔','💡','📌','📝','✅','❌','⚠️','🚀','🐐','🍀','☕','🎯','🔍','📚','🧠','💬'];
+      var emojiBox = root.querySelector('[data-gc-emojis]');
+      if (emojiBox) {
+        EMOJIS.forEach(function (ch) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'gc-emoji';
+          b.textContent = ch;
+          b.addEventListener('click', function () { copy(ch, ch); });
+          emojiBox.appendChild(b);
+        });
+      }
+
+      var MD = [
+        ['粗体', '**文字**'],
+        ['斜体', '*文字*'],
+        ['行内代码', '`代码`'],
+        ['代码块', '```js\n// 代码\n```'],
+        ['链接', '[链接文字](https://)'],
+        ['引用', '> 引用内容'],
+        ['列表', '- 列表项'],
+        ['标题', '### 小标题'],
+      ];
+      var mdBox = root.querySelector('[data-gc-md]');
+      if (mdBox) {
+        MD.forEach(function (item) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'gc-btn';
+          b.textContent = item[0];
+          b.addEventListener('click', function () { copy(item[1], item[0] + '模板'); });
+          mdBox.appendChild(b);
+        });
+      }
+
+      var imgInput = root.querySelector('[data-gc-img]');
+      var imgCopy = root.querySelector('[data-gc-img-copy]');
+      if (imgCopy && imgInput) {
+        imgCopy.addEventListener('click', function () {
+          var url = (imgInput.value || '').trim();
+          if (!url) { say('先填图片链接'); imgInput.focus(); return; }
+          copy('![' + (imgInput.dataset.alt || '图片') + '](' + url + ')', '图片 Markdown');
+        });
+      }
+
+      if (tools) {
+        tools.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-gc-open]');
+          if (!btn) return;
+          var key = btn.dataset.gcOpen;
+          panels.forEach(function (p) { p.hidden = p.dataset.gcPanel !== key || !p.hidden; });
+        });
+      }
 
       var script = document.createElement('script');
       script.src = 'https://giscus.app/client.js';
