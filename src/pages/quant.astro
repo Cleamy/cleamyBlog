@@ -6,6 +6,20 @@ import { funds } from '../data/funds';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const assetVer = Date.now().toString(36);
 const fundTypes = [...new Set(funds.map((f) => f.type))];
+
+/* 推荐榜单维度（与 public/js/quant-recs.js 中保持一致） */
+const FUND_RANK_TYPES = [
+  ['all', '全部'], ['gp', '股票型'], ['hh', '混合型'], ['zq', '债券型'], ['zs', '指数型'], ['qdii', 'QDII'],
+];
+const FUND_RANK_SORTS = [
+  ['1nzf', '近 1 年'], ['6yzf', '近 6 月'], ['3yzf', '近 3 月'], ['1yzf', '近 1 月'], ['1zzf', '近 1 周'], ['jnzf', '今年来'],
+];
+const STOCK_RANK_SORTS = [
+  ['f3', '涨幅榜'], ['f20', '市值榜'], ['f9', '低市盈率'], ['f8', '换手率'], ['f10', '量比'], ['f6', '成交额'],
+];
+const STOCK_BOARDS = [
+  ['all', '全 A 股'], ['main', '沪深主板'], ['gem', '创业板'], ['star', '科创板'],
+];
 ---
 
 <BaseLayout
@@ -203,6 +217,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
         </div>
         <p class="q-note mt-3">
           基金净值是隔天的，所以这里重点看阶段涨幅、同类排名和一年净值走势。
+          点任意一行可以打开基金详情：全历史净值曲线（今日 / 7 天 / 1 月 / 3 月 / 6 月 / 1 年 / 2 年 / 3 年 / 今年来 / 成立以来）、区间收益与回撤、同类排名走势、五维能力雷达和逐日净值。
           可以直接搜名称或代码把自己持有的基金加进来，也可以删掉不看的；“恢复默认清单”会把删掉的内置基金找回来。
           清单里的基金只是常见的观察样本，<strong>不代表推荐买入</strong>。基金有风险，历史业绩不预示未来表现。
         </p>
@@ -230,17 +245,110 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
         </p>
       </section>
 
+      <!-- ——— 推荐榜单 ——— -->
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">基金推荐榜</h2>
+          <div class="q-fund-tools">
+            <button type="button" class="tool-btn" data-q-frec-refresh>刷新榜单</button>
+          </div>
+        </div>
+        <div data-q-frec-types>
+        <div class="tool-chips q-chips" role="group" aria-label="按基金分类">
+          {FUND_RANK_TYPES.map((t) => (
+            <button type="button" class={'tool-chip' + (t[0] === 'gp' ? ' active' : '')} data-q-frec-type={t[0]} role="tab" aria-selected={t[0] === 'gp' ? 'true' : 'false'}>{t[1]}</button>
+          ))}
+        </div>
+        </div>
+        <div data-q-frec-sorts>
+        <div class="tool-chips q-chips" role="group" aria-label="按区间排序">
+          {FUND_RANK_SORTS.map((s, i) => (
+            <button type="button" class={'tool-chip' + (i === 0 ? ' active' : '')} data-q-frec-sort={s[0]}>{s[1]}</button>
+          ))}
+        </div>
+        </div>
+        <div class="paper-card q-table-wrap lively-skip">
+          <table class="q-table q-rank">
+            <thead>
+              <tr>
+                <th>#</th><th>代码</th><th>名称</th><th>单位净值</th>
+                <th>近 1 周</th><th>近 1 月</th><th>近 3 月</th><th>近 6 月</th><th>近 1 年</th><th>今年来</th><th></th>
+              </tr>
+            </thead>
+            <tbody data-q-frecs>
+              <tr><td colspan="11" class="q-empty">正在拉取全市场基金排行…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="q-note mt-3">
+          <span data-q-frec-hint>正在加载…</span>
+          点右侧「+」把看中的基金加进上面的观察清单，就能算出它自己的量化评分和波动。
+          榜单只按历史涨幅排序，<strong>涨得最猛的往往也是波动最大的</strong>，不构成买入建议；一般更该关注近 1 年和近 3 年都靠前、而不是只有短期冲高的。
+        </p>
+      </section>
+
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">股票推荐榜</h2>
+          <div class="q-fund-tools">
+            <button type="button" class="tool-btn" data-q-srec-refresh>刷新榜单</button>
+          </div>
+        </div>
+        <div data-q-srec-boards>
+        <div class="tool-chips q-chips" role="group" aria-label="按板块">
+          {STOCK_BOARDS.map((b, i) => (
+            <button type="button" class={'tool-chip' + (i === 0 ? ' active' : '')} data-q-srec-board={b[0]} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>{b[1]}</button>
+          ))}
+        </div>
+        </div>
+        <div data-q-srec-sorts>
+        <div class="tool-chips q-chips" role="group" aria-label="按维度排序">
+          {STOCK_RANK_SORTS.map((s, i) => (
+            <button type="button" class={'tool-chip' + (i === 0 ? ' active' : '')} data-q-srec-sort={s[0]}>{s[1]}</button>
+          ))}
+        </div>
+        </div>
+        <div class="paper-card q-table-wrap lively-skip">
+          <table class="q-table q-rank">
+            <thead>
+              <tr>
+                <th>#</th><th>代码</th><th>名称</th><th>现价</th><th>今日涨跌</th>
+                <th class="q-hide-sm">近 60 日</th><th class="q-hide-sm">今年来</th>
+                <th>市盈率</th><th>总市值</th><th class="q-hide-sm">换手</th><th></th>
+              </tr>
+            </thead>
+            <tbody data-q-srecs>
+              <tr><td colspan="11" class="q-empty">正在拉取全市场行情排行…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="q-note mt-3">
+          <span data-q-srec-hint>正在加载…</span>
+          点「+」加入上面的自选股，点任意一行看它的 K 线和量化指标。
+          涨幅榜追的是情绪，市值榜看的是龙头，低市盈率筛的是估值，换手和量比量的是热度——<strong>几种逻辑别混着用</strong>。
+          亏损股市盈率为空，ST 与次新股波动异常，榜单已尽量剔除停牌，但<strong>这不构成任何买卖信号</strong>。
+        </p>
+      </section>
+
       <section>
         <div class="q-head">
           <h2 class="font-hand text-2xl text-accent">财经快讯</h2>
-          <input type="search" class="tool-input q-news-kw" data-q-news-kw placeholder="在快讯里筛选关键词" />
+          <div class="q-fund-tools">
+            <div class="tool-chips q-chips" data-q-news-modes role="group" aria-label="快讯模式">
+              <button type="button" class="tool-chip active" data-q-news-mode="live" role="tab" aria-selected="true">实时</button>
+              <button type="button" class="tool-chip" data-q-news-mode="archive" role="tab" aria-selected="false">历史归档</button>
+            </div>
+            <input type="search" class="tool-input q-news-kw" data-q-news-kw placeholder="搜关键词，归档模式下搜全部历史" />
+          </div>
         </div>
+        <p class="q-status q-news-titlebar" data-q-news-titlebar></p>
         <div class="paper-card p-4 md:p-5 lively-skip">
           <ul class="q-news" data-q-news>
             <li class="q-empty">正在加载快讯…</li>
           </ul>
         </div>
-        <p class="q-note mt-3">点快讯正文会在弹窗里直接打开原文；如果对方页面禁止内嵌，可以用“新窗口”打开。</p>
+        <div class="q-news-pager" data-q-news-pager></div>
+        <p class="q-note mt-3">点快讯正文会在弹窗里直接打开原文；如果对方页面禁止内嵌，可以用“新窗口”打开。切到「历史归档」能往更早翻页、按日期跳，抓到的快讯存在浏览器本地，下次进来不用重新抓。</p>
       </section>
     </section>
 
@@ -290,7 +398,43 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
     <script type="application/json" id="quant-funds" set:html={JSON.stringify(funds)} />
   </div>
 
+  <!-- 基金详情：全历史净值曲线 / 区间统计 / 同类排名 / 五维能力 / 逐日净值 -->
+  <div class="q-modal" data-q-fund-modal hidden>
+    <div class="q-modal-backdrop" data-q-fund-close></div>
+    <div class="q-modal-dialog q-modal-wide" role="dialog" aria-modal="true" aria-label="基金详情" tabindex="-1">
+      <div class="q-modal-head">
+        <div class="q-d-title">
+          <span class="q-d-name" data-q-fd-name></span>
+          <span class="q-code" data-q-fd-code></span>
+        </div>
+        <button type="button" class="q-modal-close" data-q-fund-close aria-label="关闭">×</button>
+      </div>
+      <div class="q-d-top">
+        <span class="q-d-price" data-q-fd-nav>--</span>
+        <span class="q-d-chg" data-q-fd-chg>--</span>
+        <span class="q-d-score" data-q-fd-score>--</span>
+      </div>
+      <p class="q-sub" data-q-fd-sub hidden></p>
+      <div class="q-d-ranges">
+        {[['1d','今日'],['7d','7 天'],['1m','1 月'],['3m','3 月'],['6m','6 月'],['1y','1 年'],['2y','2 年'],['3y','3 年'],['ytd','今年来'],['all','成立以来']].map((r, i) => (
+          <button type="button" class={'tool-chip' + (r[0] === '1y' ? ' active' : '')} data-q-fd-range={r[0]}>{r[1]}</button>
+        ))}
+      </div>
+      <div class="q-fd-tip" data-q-fd-tip hidden></div>
+      <div class="q-d-grid q-d-grid-6" data-q-fd-sum></div>
+      <div class="tool-chips q-chips" role="group" aria-label="详情视图">
+        <button type="button" class="tool-chip active" data-q-fd-tab="chart" role="tab" aria-selected="true">净值曲线</button>
+        <button type="button" class="tool-chip" data-q-fd-tab="period" role="tab" aria-selected="false">阶段涨幅</button>
+        <button type="button" class="tool-chip" data-q-fd-tab="ev" role="tab" aria-selected="false">五维能力</button>
+        <button type="button" class="tool-chip" data-q-fd-tab="nav" role="tab" aria-selected="false">逐日净值</button>
+      </div>
+      <div data-q-fd-body class="q-fd-body"></div>
+      <p class="q-note">净值与排名来自天天基金公开数据，指标在浏览器本地计算，仅供参考，不构成投资建议。</p>
+    </div>
+  </div>
+
   <script src={`${base}/js/quant.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-recs.js?v=${assetVer}`} defer></script>
 
   <style>
     .q-controls {
@@ -795,6 +939,189 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
     :global(.q-na) {
       color: var(--color-text-secondary);
       font-size: 12px;
+    }
+
+    /* ——— 基金详情：净值曲线 / 雷达 / 表格 ——— */
+    :global(.q-fd-body) {
+      min-height: 16rem;
+    }
+
+    :global(.q-fd-chart) {
+      width: 100%;
+    }
+
+    :global(.q-navchart) {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    :global(.q-fd-sub) {
+      margin-top: 1rem;
+      padding-top: 0.75rem;
+      border-top: 1px dashed var(--color-border);
+    }
+
+    :global(.q-fd-h) {
+      margin: 0 0 0.35rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-fd-ev) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    :global(.q-radar) {
+      width: min(17rem, 100%);
+      height: auto;
+      flex: 0 0 auto;
+    }
+
+    :global(.q-fd-evt) {
+      flex: 1 1 12rem;
+      min-width: 12rem;
+    }
+
+    :global(.q-fd-evt) td:first-child,
+    :global(.q-fd-pt) td:first-child,
+    :global(.q-fd-nt) td:first-child {
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-fd-tip) {
+      margin-bottom: 0.6rem;
+      font-size: 12px;
+      font-family: "JetBrains Mono", monospace;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-d-grid-6) {
+      grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    }
+
+    :global(.q-add) {
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--color-text-secondary);
+      width: 1.6rem;
+      height: 1.6rem;
+      line-height: 1;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+    }
+
+    :global(.q-add:hover) {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    :global(.q-add.is-in) {
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+      color: var(--color-accent);
+      cursor: default;
+    }
+
+    :global(.q-rank) td,
+    :global(.q-rank) th {
+      padding: 0.5rem 0.45rem;
+    }
+
+    /* ——— 快讯归档：工具条 / 日期索引 / 分页 ——— */
+    :global(.q-news-titlebar) {
+      margin: 0 0 0.6rem;
+    }
+
+    :global(.q-news-arch) {
+      max-height: 32rem;
+      overflow-y: auto;
+    }
+
+    :global(.q-news-item-arch) .q-news-time {
+      flex: 0 0 4.6rem;
+    }
+
+    :global(.q-news-day) {
+      margin-left: 0.5rem;
+      font-size: 11px;
+      color: var(--color-text-secondary);
+      opacity: 0.75;
+    }
+
+    :global(.q-news-tag) {
+      margin-left: 0.5rem;
+    }
+
+    :global(.q-news-pager) {
+      margin-top: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    :global(.q-news-tools) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    :global(.q-pager) {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-left: auto;
+    }
+
+    :global(.q-pager) .tool-btn[disabled] {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    :global(.q-news-days) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+
+    :global(.q-chip-day) {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      border: 1px dashed var(--color-border);
+      border-radius: 999px;
+      background: var(--color-surface);
+      color: var(--color-text-secondary);
+      font-size: 11px;
+      font-family: "JetBrains Mono", monospace;
+      padding: 0.22rem 0.55rem;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    :global(.q-chip-day i) {
+      font-style: normal;
+      opacity: 0.6;
+      font-size: 10px;
+    }
+
+    :global(.q-chip-day:hover) {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    :global(.q-chip-day.active) {
+      border-style: solid;
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      font-weight: 600;
     }
 
     :global(.q-score) {
