@@ -1,0 +1,86 @@
+---
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
+
+const { posts = [] } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const notes = posts.slice(0, 40).map((post) => {
+  const d = post.data.date instanceof Date ? post.data.date : new Date(post.data.date);
+  return {
+    title: post.data.title,
+    href: `${base}/posts/${post.slug.replace(/\//g, '-')}`,
+    date: isNaN(d.getTime()) ? '' : format(d, 'yyyy年M月d日', { locale: zhCN }),
+    cat: (post.data.categories || [])[0] || '',
+  };
+});
+
+const first = notes[0];
+---
+
+{first && (
+  <section class="random-note lively-skip" data-random-note data-notes={JSON.stringify(notes)}>
+    <div class="random-note-card" data-note-card>
+      <p class="random-note-eyebrow">✎ 随手翻一张</p>
+      <h3 class="random-note-title" data-note-title>{first.title}</h3>
+      <p class="random-note-meta" data-note-meta>
+        {first.date}{first.cat ? ` · ${first.cat}` : ''}
+      </p>
+      <div class="random-note-actions">
+        <a href={first.href} class="random-note-btn" data-note-link data-burst>翻开这一页 →</a>
+        <button type="button" class="random-note-btn" data-note-shuffle data-burst>换一张 🎲</button>
+      </div>
+    </div>
+  </section>
+)}
+
+<script>
+  (function () {
+    var root = document.querySelector('[data-random-note]');
+    if (!root) return;
+    var notes = [];
+    try { notes = JSON.parse(root.dataset.notes || '[]'); } catch (e) { return; }
+    if (notes.length < 2) return;
+
+    var card = root.querySelector('[data-note-card]');
+    var titleEl = root.querySelector('[data-note-title]');
+    var metaEl = root.querySelector('[data-note-meta]');
+    var linkEl = root.querySelector('[data-note-link]');
+    var btn = root.querySelector('[data-note-shuffle]');
+    var current = 0;
+    var busy = false;
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function paint(note) {
+      titleEl.textContent = note.title;
+      metaEl.textContent = note.date + (note.cat ? ' · ' + note.cat : '');
+      linkEl.setAttribute('href', note.href);
+    }
+
+    function shuffle() {
+      if (busy) return;
+      busy = true;
+      var next = current;
+      while (next === current) next = Math.floor(Math.random() * notes.length);
+      current = next;
+      if (reduced) {
+        paint(notes[current]);
+        busy = false;
+        return;
+      }
+      card.classList.add('is-flipping');
+      setTimeout(function () {
+        paint(notes[current]);
+        card.classList.remove('is-flipping');
+        setTimeout(function () { busy = false; }, 320);
+      }, 260);
+    }
+
+    btn.addEventListener('click', shuffle);
+
+    // 没人动它的时候，自己慢慢翻
+    var timer = setInterval(shuffle, 7000);
+    root.addEventListener('mouseenter', function () { clearInterval(timer); });
+    root.addEventListener('mouseleave', function () { timer = setInterval(shuffle, 7000); });
+  })();
+</script>

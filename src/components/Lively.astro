@@ -1,0 +1,100 @@
+---
+// 生动化图层：背景漂浮便签 + 入场动画 + 点击纸屑 + 主题切换过渡
+---
+
+<div class="lively-bg" aria-hidden="true">
+  <i class="lb lb-1"></i>
+  <i class="lb lb-2"></i>
+  <i class="lb lb-3"></i>
+  <i class="lb lb-4"></i>
+  <i class="lb lb-5"></i>
+  <i class="lb lb-6"></i>
+</div>
+
+<script>
+  (function () {
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ——— 入场动画：自动给卡片类元素加一层滚动渐显 ——— */
+    var SELECTOR = [
+      '.paper-card', '.note-card', '.page-hero-card', '.stat-tile', '.tool-card',
+      '.post-nav-card', '.related-card', '.cat-card', '.bookmark-card', '.mag-card',
+      '.gallery-item', '.post-row', '.tl-year', '.now-section', '.stats-section',
+      '.review-wrap', '.timeline', '.ym-layout',
+    ].join(',');
+
+    if (!reduced && 'IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('lively-in');
+          io.unobserve(entry.target);
+        });
+      }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
+
+      var seen = new Map();
+      document.querySelectorAll(SELECTOR).forEach(function (el) {
+        if (el.classList.contains('reveal') || el.classList.contains('lively-reveal')) return;
+        if (el.closest('.lively-skip')) return;
+        var parent = el.parentElement;
+        var step = seen.get(parent) || 0;
+        seen.set(parent, step + 1);
+        el.style.setProperty('--lively-delay', Math.min(step, 6) * 70 + 'ms');
+        el.classList.add('lively-reveal');
+        io.observe(el);
+      });
+    }
+
+    /* ——— 点击纸屑 ——— */
+    var COLORS = ['#fde68a', '#fbcfe8', '#bfdbfe', '#bbf7d0', '#fed7aa', '#ddd6fe'];
+
+    function burst(x, y) {
+      if (reduced) return;
+      for (var i = 0; i < 9; i++) {
+        (function (i) {
+          var bit = document.createElement('i');
+          bit.className = 'lively-bit';
+          var angle = (Math.PI * 2 * i) / 9 + Math.random() * 0.5;
+          var dist = 34 + Math.random() * 46;
+          bit.style.left = x + 'px';
+          bit.style.top = y + 'px';
+          bit.style.background = COLORS[i % COLORS.length];
+          bit.style.setProperty('--bx', Math.cos(angle) * dist + 'px');
+          bit.style.setProperty('--by', Math.sin(angle) * dist - 14 + 'px');
+          bit.style.setProperty('--br', Math.round(Math.random() * 300 - 150) + 'deg');
+          document.body.appendChild(bit);
+          setTimeout(function () { bit.remove(); }, 760);
+        })(i);
+      }
+    }
+
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-burst], .review-btn, .article-action');
+      if (!t) return;
+      var x = e.clientX;
+      var y = e.clientY;
+      if (!x && !y) {
+        var r = t.getBoundingClientRect();
+        x = r.left + r.width / 2;
+        y = r.top + r.height / 2;
+      }
+      burst(x, y);
+    });
+
+    /* ——— 主题切换：让配色变化有过渡，而不是硬切 ——— */
+    (function () {
+      if (reduced || !('MutationObserver' in window)) return;
+      var root = document.documentElement;
+      var timer = null;
+      var wasDark = root.classList.contains('dark');
+      new MutationObserver(function () {
+        var isDark = root.classList.contains('dark');
+        if (isDark === wasDark) return;
+        wasDark = isDark;
+        root.classList.add('theme-switching');
+        clearTimeout(timer);
+        timer = setTimeout(function () { root.classList.remove('theme-switching'); }, 420);
+      }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    })();
+  })();
+</script>
