@@ -317,23 +317,45 @@
   var histCache = store.get('quantHist', {});
   if (!histCache || typeof histCache !== 'object') histCache = {};
 
+  /* 备用 K 线源：东方财富（新浪接口不可达时使用，同时覆盖港股/美股指数） */
+  function fetchHistEast(id) {
+    var p = String(id).split('.');
+    if (p.length !== 2) return Promise.resolve([]);
+    var url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + p[0] + '.' + p[1] +
+      '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=101&fqt=1&end=20500101&lmt=' + HIST_LEN;
+    return jsonp(url, 'cb').then(function (res) {
+      var kl = res && res.data && res.data.klines;
+      if (!kl || !kl.length) return [];
+      return kl.map(function (line) {
+        var f = String(line).split(',');
+        return { d: f[0], o: Number(f[1]), c: Number(f[2]), h: Number(f[3]), l: Number(f[4]), v: Number(f[5]) };
+      }).filter(function (b) { return isFinite(b.c) && b.c > 0; });
+    }).catch(function () { return []; });
+  }
+
   function loadHist(id) {
     if (histDone[id]) return Promise.resolve(hist[id] || []);
-    var sym = sinaSymbol(id);
-    if (!sym) { hist[id] = []; histDone[id] = true; return Promise.resolve([]); }
     var cached = histCache[id];
     if (cached && Date.now() - cached.t < 30 * 60000 && cached.bars && cached.bars.length) {
       hist[id] = cached.bars;
       histDone[id] = true;
       return Promise.resolve(cached.bars);
     }
-    var name = cbName('qhk');
-    var src = 'https://quotes.sina.cn/cn/api/jsonp_v2.php/' + name + '=/CN_MarketDataService.getKLineData?symbol=' +
-      sym + '&scale=240&ma=no&datalen=' + HIST_LEN;
-    return jsonpVar(src, name).then(function (list) {
-      var bars = (list || []).map(function (it) {
-        return { d: it.day, o: Number(it.open), h: Number(it.high), l: Number(it.low), c: Number(it.close), v: Number(it.volume) };
-      }).filter(function (b) { return isFinite(b.c) && b.c > 0; });
+    var sym = sinaSymbol(id);
+    var viaSina = Promise.resolve([]);
+    if (sym) {
+      var name = cbName('qhk');
+      var src = 'https://quotes.sina.cn/cn/api/jsonp_v2.php/' + name + '=/CN_MarketDataService.getKLineData?symbol=' +
+        sym + '&scale=240&ma=no&datalen=' + HIST_LEN;
+      viaSina = jsonpVar(src, name).then(function (list) {
+        return (list || []).map(function (it) {
+          return { d: it.day, o: Number(it.open), h: Number(it.high), l: Number(it.low), c: Number(it.close), v: Number(it.volume) };
+        }).filter(function (b) { return isFinite(b.c) && b.c > 0; });
+      }).catch(function () { return []; });
+    }
+    return viaSina.then(function (bars) {
+      return bars.length ? bars : fetchHistEast(id);
+    }).then(function (bars) {
       hist[id] = bars;
       histDone[id] = true;
       if (bars.length) {
@@ -341,10 +363,6 @@
         store.set('quantHist', histCache);
       }
       return bars;
-    }).catch(function () {
-      hist[id] = [];
-      histDone[id] = true;
-      return [];
     });
   }
 
@@ -492,7 +510,7 @@
       var m = r.m;
       if (!m) {
         return '<tr data-q-detail="' + esc(r.id) + '" class="q-row"><td>' + esc(nameOf(r.id)) + '</td>' +
-          '<td colspan="9" class="q-empty">' + (histDone[r.id] ? '暂无历史数据（仅支持 A 股与指数）' : '指标计算中…') + '</td></tr>';
+          '<td colspan="9" class="q-empty">' + (histDone[r.id] ? '暂无历史数据（K 线接口未返回数据）' : '指标计算中…') + '</td></tr>';
       }
       return '<tr data-q-detail="' + esc(r.id) + '" class="q-row">' +
         '<td>' + esc(nameOf(r.id)) + '</td>' +

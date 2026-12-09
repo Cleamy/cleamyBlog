@@ -4,6 +4,7 @@ import PageHero from '../components/PageHero.astro';
 import { funds } from '../data/funds';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const assetVer = Date.now().toString(36);
 const fundTypes = [...new Set(funds.map((f) => f.type))];
 ---
 
@@ -229,7 +230,7 @@ const fundTypes = [...new Set(funds.map((f) => f.type))];
     <script type="application/json" id="quant-funds" set:html={JSON.stringify(funds)} />
   </div>
 
-  <script src={`${base}/js/quant.js`} defer></script>
+  <script src={`${base}/js/quant.js?v=${assetVer}`} defer></script>
 
   <style>
     .q-controls {
