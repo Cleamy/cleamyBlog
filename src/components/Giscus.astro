@@ -75,7 +75,7 @@ const configured = Boolean(repoId && categoryId && !repoId.includes('placeholder
       script.setAttribute('data-reactions-enabled', '1');
       script.setAttribute('data-emit-metadata', '0');
       script.setAttribute('data-input-position', 'bottom');
-      script.setAttribute('data-theme', 'preferred_color_scheme');
+      script.setAttribute('data-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
       script.setAttribute('data-lang', 'zh-CN');
 
       var ready = false;
@@ -90,26 +90,43 @@ const configured = Boolean(repoId && categoryId && !repoId.includes('placeholder
         ready = true;
         loading && loading.classList.add('hidden');
         error && error.classList.add('hidden');
+        syncTheme();
       }
 
-      // giscus 加载完成后会向父页面 postMessage；拿不到就说明应用没装好或网络异常
-      window.addEventListener('message', function (e) {
-        if (e.origin !== 'https://giscus.app') return;
-        var data = e.data && e.data.giscus;
-        if (!data) return;
-        if (data.error) showError();
-        else if (data.discussion) showOk();
+      // 判定依据：giscus 客户端会把评论 iframe 挂进容器；挂不上才说明没装好或网络异常
+      var watcher = new MutationObserver(function () {
+        if (container.querySelector('iframe')) {
+          watcher.disconnect();
+          showOk();
+        }
       });
+      watcher.observe(container, { childList: true, subtree: true });
 
+      script.onload = function () {
+        if (container.querySelector('iframe')) showOk();
+      };
+
+      // 评论区主题跟随站点的深浅色切换
+      function syncTheme() {
+        var frame = container.querySelector('iframe');
+        if (!frame || !frame.contentWindow) return;
+        var theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+        frame.contentWindow.postMessage({ giscus: { setConfig: { theme: theme } } }, 'https://giscus.app');
+      }
+      new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
       script.onerror = showError;
-      setTimeout(showError, 8000);
+      setTimeout(function () {
+        watcher.disconnect();
+        showError();
+      }, 10000);
 
       // 懒加载：评论滚到视口才挂载评论脚本
       var observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
           if (entry.isIntersecting) {
             observer.disconnect();
-            document.head.appendChild(script);
+            // giscus 会把评论区插到脚本标签后面，所以脚本必须挂在容器里
+            container.appendChild(script);
           }
         });
       }, { rootMargin: '200px' });
