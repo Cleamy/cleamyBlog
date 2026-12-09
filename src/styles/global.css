@@ -597,10 +597,26 @@
   bottom: 2rem;
   right: 2rem;
   z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text);
   opacity: 0;
   pointer-events: none;
   transform: translateY(12px);
   transition: opacity 0.3s, transform 0.3s;
+}
+
+.back-to-top svg {
+  display: block;
+  color: currentColor;
+  stroke: currentColor;
+}
+
+.dark .back-to-top {
+  background: #2b2722;
+  border-color: #4a433a;
+  color: #f1e9d8;
 }
 
 .back-to-top.visible {
@@ -658,7 +674,7 @@
   box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.05), 4px 6px 14px rgba(0, 0, 0, 0.06);
   box-sizing: border-box;
 }
-@media (min-width: 1080px) {
+@media (min-width: 1024px) {
   .toc-fixed {
     display: flex;
   }
@@ -779,7 +795,7 @@
   display: none;
 }
 .fab-group .back-to-top.visible {
-  display: block;
+  display: flex;
 }
 @media (max-width: 1023px) {
   .fab-group {
@@ -795,7 +811,7 @@
     display: none;
   }
   .fab-group .back-to-top {
-    display: block;
+    display: flex;
     position: fixed;
     bottom: 2rem;
     right: 2rem;

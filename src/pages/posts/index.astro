@@ -221,6 +221,13 @@ const description = `共 ${sortedPosts.length} 篇便签`;
 
       <p class="wall-empty" data-empty hidden>没找到对应的便签，换个关键词或分类试试？</p>
     </div>
+
+    <nav class="pager" data-pager aria-label="文章分页" hidden>
+      <button type="button" class="pg-btn" data-pg="prev">← 上一页</button>
+      <ol class="pg-list" data-pg-list></ol>
+      <button type="button" class="pg-btn" data-pg="next">下一页 →</button>
+      <p class="pg-info" data-pg-info></p>
+    </nav>
       </div>
 
       <aside class="posts-side" aria-label="侧边栏">
@@ -500,26 +507,94 @@ const description = `共 ${sortedPosts.length} 篇便签`;
       var randomBtn = tools.querySelector('[data-random]');
       var cells = Array.prototype.slice.call(wall.querySelectorAll('[data-cell]'));
 
+      var pager = document.querySelector('[data-pager]');
+      var pgList = pager.querySelector('[data-pg-list]');
+      var pgInfo = pager.querySelector('[data-pg-info]');
+      var pgPrev = pager.querySelector('[data-pg="prev"]');
+      var pgNext = pager.querySelector('[data-pg="next"]');
+
+      var PAGE_SIZE = 12;
       var cat = '';
       var desc = true;
+      var page = 1;
+
+      try {
+        var startPage = Number(new URL(window.location.href).searchParams.get('page') || '1');
+        if (startPage > 1) page = Math.floor(startPage);
+      } catch (e) {}
+
+      function syncUrl() {
+        try {
+          var url = new URL(window.location.href);
+          if (page > 1) url.searchParams.set('page', String(page));
+          else url.searchParams.delete('page');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        } catch (e) {}
+      }
+
+      function renderPager(total, pages) {
+        pager.hidden = total <= PAGE_SIZE;
+        if (pager.hidden) return;
+        pgPrev.disabled = page <= 1;
+        pgNext.disabled = page >= pages;
+        pgInfo.textContent = '第 ' + page + ' / ' + pages + ' 页 · 共 ' + total + ' 篇';
+        pgList.textContent = '';
+        var list = [];
+        for (var i = 1; i <= pages; i++) {
+          if (i === 1 || i === pages || Math.abs(i - page) <= 1) list.push(i);
+          else if (list[list.length - 1] !== '…') list.push('…');
+        }
+        list.forEach(function (item) {
+          var li = document.createElement('li');
+          if (item === '…') {
+            li.className = 'pg-gap';
+            li.textContent = '…';
+          } else {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'pg-num' + (item === page ? ' active' : '');
+            btn.textContent = String(item);
+            btn.dataset.page = String(item);
+            btn.setAttribute('aria-current', item === page ? 'page' : 'false');
+            li.appendChild(btn);
+          }
+          pgList.appendChild(li);
+        });
+      }
+
+      function go(nextPage, scroll) {
+        page = nextPage;
+        apply();
+        syncUrl();
+        if (scroll) {
+          var top = tools.getBoundingClientRect().top + window.scrollY - 96;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }
+      }
 
       function apply() {
         var q = (input.value || '').trim().toLowerCase();
         clearBtn.hidden = q === '';
-        var visible = 0;
-        cells.forEach(function (cell) {
-          var hit = (!q || cell.dataset.search.indexOf(q) !== -1) &&
-                    (!cat || cell.dataset.cats.split('|').indexOf(cat) !== -1);
-          cell.hidden = !hit;
-          if (hit) visible++;
+        var all = Array.prototype.slice.call(wall.querySelectorAll('[data-cell]'));
+        var hits = all.filter(function (cell) {
+          return (!q || cell.dataset.search.indexOf(q) !== -1) &&
+                 (!cat || cell.dataset.cats.split('|').indexOf(cat) !== -1);
         });
+        var total = hits.length;
+        var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (page > pages) page = pages;
+        if (page < 1) page = 1;
+        var start = (page - 1) * PAGE_SIZE;
+        var shown = hits.slice(start, start + PAGE_SIZE);
+        all.forEach(function (cell) { cell.hidden = shown.indexOf(cell) === -1; });
         blocks.forEach(function (block) {
           block.hidden = !block.querySelector('[data-cell]:not([hidden])');
         });
-        emptyEl.hidden = visible > 0;
+        emptyEl.hidden = total > 0;
         countEl.textContent = q || cat
-          ? '筛出 ' + visible + ' 篇便签'
-          : '共 ' + cells.length + ' 篇便签';
+          ? '筛出 ' + total + ' 篇便签'
+          : '共 ' + all.length + ' 篇便签';
+        renderPager(total, pages);
       }
 
       function sort() {
@@ -546,15 +621,17 @@ const description = `共 ${sortedPosts.length} 篇便签`;
         sortLabel.textContent = desc ? '最新在前' : '最早在前';
       }
 
-      input.addEventListener('input', apply);
+      input.addEventListener('input', function () { page = 1; apply(); });
       clearBtn.addEventListener('click', function () {
         input.value = '';
         input.focus();
+        page = 1;
         apply();
       });
       chips.forEach(function (chip) {
         chip.addEventListener('click', function () {
           cat = chip.dataset.cat || '';
+          page = 1;
           chips.forEach(function (c) {
             var on = c === chip;
             c.classList.toggle('active', on);
@@ -566,6 +643,17 @@ const description = `共 ${sortedPosts.length} 篇便签`;
       sortBtn.addEventListener('click', function () {
         desc = !desc;
         sort();
+        page = 1;
+        apply();
+      });
+
+      pgPrev.addEventListener('click', function () { if (page > 1) go(page - 1, true); });
+      pgNext.addEventListener('click', function () { go(page + 1, true); });
+      pgList.addEventListener('click', function (e) {
+        var btn = e.target.closest('.pg-num');
+        if (!btn) return;
+        var target = Number(btn.dataset.page);
+        if (target && target !== page) go(target, true);
       });
 
       var pool = [];
@@ -594,6 +682,84 @@ const description = `共 ${sortedPosts.length} 篇便签`;
       grid-template-columns: minmax(0, 1fr) 17.5rem;
       gap: 2rem;
     }
+  }
+
+  /* ——— 分页 ——— */
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.6rem;
+    margin-top: 1.5rem;
+    padding: 0.9rem 1rem;
+    border: 1px dashed var(--color-border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  }
+
+  .pager[hidden] {
+    display: none;
+  }
+
+  .pg-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .pg-btn,
+  .pg-num {
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 0.5rem 0.8rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s, background-color 0.2s;
+  }
+
+  .pg-num {
+    min-width: 2.1rem;
+    padding: 0.5rem 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-btn:hover:not(:disabled),
+  .pg-num:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .pg-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .pg-num.active {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .pg-gap {
+    padding: 0 0.2rem;
+    color: var(--color-text-secondary);
+  }
+
+  .pg-info {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
   }
 
   .posts-main {

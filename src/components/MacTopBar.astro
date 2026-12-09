@@ -57,6 +57,23 @@ const SUB_DATA: Record<string, any[]> = {
     </div>
 
     <div class="mb-item">
+      <button class="mb-btn" data-flyout="fly-actions">操作</button>
+      <div class="mb-flyout" id="fly-actions" hidden>
+        <div class="mb-row" data-cmd="back"><span>后退（回滚）</span><span class="mb-hint">⌘[</span></div>
+        <div class="mb-row" data-cmd="forward"><span>前进</span><span class="mb-hint">⌘]</span></div>
+        <div class="mb-sep"></div>
+        <div class="mb-row" data-cmd="prevpost"><span>上一篇</span><span class="mb-hint">←</span></div>
+        <div class="mb-row" data-cmd="nextpost"><span>下一篇</span><span class="mb-hint">→</span></div>
+        <div class="mb-sep"></div>
+        <div class="mb-row" data-cmd="reload"><span>刷新页面</span><span class="mb-hint">⌘R</span></div>
+        <div class="mb-row" data-cmd="top"><span>回到顶部</span></div>
+        <div class="mb-row" data-cmd="bottom"><span>滚到底部</span></div>
+        <div class="mb-row" data-cmd="home"><span>回到首页</span></div>
+        <div class="mb-row" data-cmd="copylink"><span>复制当前链接</span></div>
+      </div>
+    </div>
+
+    <div class="mb-item">
       <button class="mb-btn" data-flyout="fly-help">帮助</button>
       <div class="mb-flyout" id="fly-help" hidden>
         <div class="mb-row has-sub" data-sub="fly-sub-author">作者<span class="mb-arrow">▸</span></div>
@@ -207,6 +224,10 @@ const SUB_DATA: Record<string, any[]> = {
 
   .mb-row:hover {
     background: var(--color-border);
+  }
+
+  .mb-flyout .mb-row[data-cmd] {
+    cursor: pointer;
   }
 
   .mb-row.radio.is-on .mb-check {
@@ -406,6 +427,20 @@ const SUB_DATA: Record<string, any[]> = {
         navigator.clipboard && navigator.clipboard.writeText(window.location.href);
       } else if (cmd.indexOf('textsize') === 0) {
         apply('textsize', cmd.slice(8) || 'md');
+      } else if (cmd === 'back') {
+        window.history.back();
+      } else if (cmd === 'forward') {
+        window.history.forward();
+      } else if (cmd === 'prevpost' || cmd === 'nextpost') {
+        var post = document.getElementById(cmd === 'prevpost' ? 'postPrev' : 'postNext');
+        if (post && post.href) window.location.href = post.href;
+        else window.history.back();
+      } else if (cmd === 'reload') {
+        window.location.reload();
+      } else if (cmd === 'bottom') {
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+      } else if (cmd === 'home') {
+        window.location.href = (document.documentElement.dataset.base || '') + '/';
       }
     }
 
@@ -472,16 +507,20 @@ const SUB_DATA: Record<string, any[]> = {
       hoverTimer = setTimeout(closeSub, 220);
     });
 
-    /* 三级：radio 切换 / 命令执行 */
-    subLayer.addEventListener('click', function (e) {
+    /* 二级 / 三级：radio 切换 / 命令执行 */
+    function onRowClick(e) {
       var row = e.target.closest('.mb-row');
-      if (!row) return;
+      if (!row || row.classList.contains('has-sub')) return;
       if (row.dataset.radio) {
         apply(row.dataset.radio, row.dataset.value);
       } else if (row.dataset.cmd) {
         runCmd(row.dataset.cmd);
         closeAll();
       }
+    }
+    subLayer.addEventListener('click', onRowClick);
+    document.querySelectorAll('.mb-flyout').forEach(function (fly) {
+      fly.addEventListener('click', onRowClick);
     });
 
     /* 文档点击关闭 */
