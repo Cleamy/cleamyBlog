@@ -1,7 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/PageHero.astro';
-import PostCard from '../../components/PostCard.astro';
 import AdSlot from '../../components/AdSlot.astro';
 import { ads } from '../../data/ads';
 import { getCollection } from 'astro:content';
@@ -147,31 +146,49 @@ const description = `共 ${sortedPosts.length} 篇便签`;
         <>
           <section class="year-block" data-year-block>
             <header class="year-head">
-              <span class="year-num font-hand">{group.year}</span>
+              <h2 class="year-num">{group.year}</h2>
               <span class="year-count">{group.posts.length} 篇</span>
-              <span class="year-line" aria-hidden="true"></span>
             </header>
 
-            <div class="post-grid" data-grid>
+            <ul class="post-list" data-grid>
               {group.posts.map((post) => {
                 const d = dateOf(post);
                 const postCats = post.data.categories || [];
+                const postTags = (post.data.tags || []).slice(0, 3);
                 const search = [post.data.title, ...(post.data.tags || []), ...postCats]
                   .join(' ')
                   .toLowerCase();
+                const body = post.body || '';
+                const minutes = Math.max(
+                  1,
+                  Math.ceil((body.match(/[一-龥]/g) || []).length / 300 + (body.match(/[a-zA-Z]+/g) || []).length / 200),
+                );
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const desc = String(post.data.description || '').trim();
                 return (
-                  <div
+                  <li
                     class="post-cell"
                     data-cell
                     data-search={search}
                     data-cats={postCats.join('|')}
                     data-date={d.getTime()}
                   >
-                    <PostCard post={post} />
-                  </div>
+                    <a class="pl-link" href={`${base}/posts/${post.slug.replace(/\//g, '-')}`}>
+                      <time class="pl-date" datetime={iso}>{iso}</time>
+                      <span class="pl-main">
+                        <span class="pl-title">{post.data.title}</span>
+                        {desc && <span class="pl-desc">{desc}</span>}
+                        <span class="pl-meta">
+                          {postCats[0] && <span class="pl-cat">{postCats[0]}</span>}
+                          <span>约 {minutes} 分钟</span>
+                          {postTags.map((tag) => <span class="pl-tag">#{tag}</span>)}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </section>
           {gi === 0 && <AdSlot slot={ads.slots.listBanner} class="list-ad" />}
         </>
@@ -495,6 +512,13 @@ const description = `共 ${sortedPosts.length} 篇便签`;
 
 <style>
   /* ——— 工具条 ——— */
+  .list-tools,
+  .post-wall {
+    max-width: 58rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
   .list-tools {
     border: 1px solid var(--color-border);
     border-radius: 18px;
@@ -636,64 +660,132 @@ const description = `共 ${sortedPosts.length} 篇便签`;
     color: var(--color-text-secondary);
   }
 
-  /* ——— 年份分组 + 便签墙 ——— */
+  /* ——— 年份分组 + 单栏文章列表（以可读性为先） ——— */
   .year-block {
-    margin-bottom: 2rem;
+    margin-bottom: 2.5rem;
   }
 
   .year-head {
     display: flex;
     align-items: baseline;
-    gap: 0.7rem;
-    margin-bottom: 1rem;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
   }
 
   .year-num {
-    font-size: 2rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
     line-height: 1;
     color: var(--color-accent);
-    font-weight: 700;
   }
 
   .year-count {
     font-size: 0.75rem;
-    padding: 0.1rem 0.6rem;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--color-text-secondary);
+  }
+
+  .post-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .post-cell {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .pl-link {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 1.15rem 0.5rem;
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.2s ease, padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pl-link:hover {
+    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+    padding-left: 0.9rem;
+  }
+
+  .pl-date {
+    padding-top: 0.32rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
     color: var(--color-text-secondary);
     white-space: nowrap;
   }
 
-  .year-line {
-    flex: 1;
-    height: 0;
-    border-top: 2px dashed var(--color-border);
-    transform: translateY(-4px);
+  .pl-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
   }
 
-  .post-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.15rem;
-    align-items: start;
+  .pl-title {
+    font-size: 1.12rem;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--color-text);
+    transition: color 0.2s;
   }
 
-  @media (min-width: 720px) {
-    .post-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  .pl-link:hover .pl-title {
+    color: var(--color-accent);
+  }
+
+  .pl-desc {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: var(--color-text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .pl-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.85rem;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+  }
+
+  .pl-cat {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .pl-tag {
+    font-family: 'JetBrains Mono', monospace;
+    opacity: 0.8;
+  }
+
+  @media (max-width: 640px) {
+    .pl-link {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
+      padding: 1rem 0.25rem;
     }
-  }
 
-  @media (min-width: 1100px) {
-    .post-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .pl-link:hover {
+      padding-left: 0.25rem;
     }
-  }
 
-  .post-cell .note-card {
-    margin-bottom: 0;
-    height: 100%;
+    .pl-date {
+      padding-top: 0;
+      font-size: 0.76rem;
+    }
+
+    .pl-title {
+      font-size: 1.02rem;
+    }
   }
 
   .wall-empty {

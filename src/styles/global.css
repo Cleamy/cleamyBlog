@@ -250,10 +250,10 @@
   counter-reset: section;
 }
 .prose-blog h2 {
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 700;
-  margin-top: 1.9rem;
-  margin-bottom: 0.8rem;
+  margin-top: 2.4rem;
+  margin-bottom: 0.9rem;
   position: relative;
   padding: 0.35rem 0 0.35rem 3.1rem;
   color: var(--color-text);
@@ -316,22 +316,17 @@
 }
 
 .prose-blog p {
-  margin: 0.85rem 0;
-  line-height: 1.85;
+  margin: 1.1rem 0;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
   color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
-/* 导语首段：杂志式强调，与后文拉开层次 */
+/* 导语首段：略大一号，与后文拉开层次（不做首字下沉，长文更好读） */
 .prose-blog > p:first-of-type {
-  font-size: 1.08em;
+  font-size: 1.06em;
   color: var(--color-text);
-  position: relative;
-}
-.prose-blog > p:first-of-type::first-letter {
-  font-size: 1.4em;
-  font-weight: 700;
-  color: var(--color-accent);
-  line-height: 1;
 }
 
 .prose-blog a {
