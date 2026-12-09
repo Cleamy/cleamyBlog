@@ -364,26 +364,6 @@ const hasToc = tocHeadings.length > 0;
     gap: 1rem;
   }
 
-  /* 小屏：便签卡片放到正文之前，先看到信息再开始读 */
-  @media (max-width: 1023px) {
-    .article-rail {
-      order: -1;
-      gap: 0.75rem;
-    }
-
-    .rail-card {
-      padding: 0.8rem 0.95rem;
-    }
-
-    .rail-title {
-      font-size: 1.15rem;
-      margin-bottom: 0.45rem;
-    }
-
-    .rail-author-bio {
-      display: none;
-    }
-  }
 
   @media (min-width: 1024px) {
     .article-rail {
