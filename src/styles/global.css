@@ -646,21 +646,19 @@
 /* 文章正文：左栏目录卡片（大屏） */
 .toc-fixed {
   display: none;
-  position: sticky;
-  top: 92px;
+  flex-shrink: 0;
   width: 100%;
-  max-height: min(74vh, 620px);
+  max-height: min(52vh, 460px);
   overflow: hidden;
-  display: none;
   flex-direction: column;
   padding: 14px 0 0;
-  border-radius: 6px;
+  border-radius: 10px;
   background: linear-gradient(180deg, #faf6ec 0%, #f3ecdc 100%);
   border: 1px solid var(--color-border);
   box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.05), 4px 6px 14px rgba(0, 0, 0, 0.06);
   box-sizing: border-box;
 }
-@media (min-width: 1024px) {
+@media (min-width: 1080px) {
   .toc-fixed {
     display: flex;
   }
