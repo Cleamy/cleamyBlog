@@ -44,16 +44,17 @@ const isActive = (href) => {
 };
 ---
 
-<nav id="penCase" class="pen-case" role="navigation" aria-label="导航">
-  <button id="penToggle" class="pen-toggle" aria-label="展开导航" title="导航">✎</button>
+<nav id="penCase" class="pen-case" data-edge="top" role="navigation" aria-label="导航">
+  <!-- 收起态：小圆钮，停靠在当前吸附边（不再是固定右下角） -->
+  <button id="penToggle" class="pen-toggle" aria-label="展开导航" title="展开导航">✎</button>
 
   <div id="penBar" class="pen-bar">
     <div class="pen-handle" id="penHandle" role="button" tabindex="0"
-      aria-label="按住拖动导航条" title="按住拖动，松手吸附到边缘">
+      aria-label="按住拖动导航条，松手吸附到边缘" title="按住拖动，松手吸附到边缘">
       <span></span><span></span><span></span>
     </div>
 
-    <a class="pen-logo" href={`${base}/`}>
+    <a class="pen-logo" href={`${base}/`} aria-label="首页">
       <div class="pen-logo-mark">C</div>
       <div class="pen-logo-text">
         <span class="font-hand text-xl text-accent">Cleamy's</span>
@@ -81,6 +82,9 @@ const isActive = (href) => {
         </div>
       ))}
     </div>
+
+    <!-- 明确的收起入口，避免只能靠 Esc / 拖角落 -->
+    <button id="penCollapse" class="pen-collapse" aria-label="收起导航" title="收起导航">−</button>
   </div>
 </nav>
 
@@ -90,255 +94,249 @@ const isActive = (href) => {
     const bar = document.getElementById('penBar');
     const handle = document.getElementById('penHandle');
     const toggle = document.getElementById('penToggle');
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let collapsed = localStorage.getItem('penCollapsed') === '1';
+    const menuBtn = document.getElementById('penMenuBtn');
+    const collapseBtn = document.getElementById('penCollapse');
+    const linksEl = document.getElementById('penLinks');
+
+    const VALID_EDGES = ['top', 'bottom', 'left', 'right'];
+    const storedEdge = localStorage.getItem('penEdge') || '';
+    let edge = VALID_EDGES.includes(storedEdge) ? storedEdge : 'top';
+    const storedCollapsed = localStorage.getItem('penCollapsed');
+    // 首次访问：小屏默认收起为圆钮，大屏展开
+    let collapsed = storedCollapsed === null
+      ? window.innerWidth < 768
+      : storedCollapsed === '1';
 
     function apply() {
+      // 收起时也保留 edge，圆钮才能停靠在同一条边（避免跨屏瞬移）
+      pen.dataset.edge = edge;
       pen.classList.toggle('is-collapsed', collapsed);
-      if (!collapsed && !pen.dataset.edge) pen.classList.add('edge-top');
-      // 嵌入侧边时给正文让位，避免遮挡文字
-      document.body.classList.toggle('pen-side-left', pen.dataset.edge === 'left');
-      document.body.classList.toggle('pen-side-right', pen.dataset.edge === 'right');
+      toggle.setAttribute('aria-label', collapsed ? '展开导航' : '收起导航');
+      // 侧边展开时让正文让位；收起或横排时不占用
+      document.body.classList.toggle('pen-side-left', !collapsed && edge === 'left');
+      document.body.classList.toggle('pen-side-right', !collapsed && edge === 'right');
     }
 
-    function setEdge(edge) {
-      pen.dataset.edge = edge || '';
-      pen.classList.remove('edge-top', 'edge-bottom', 'edge-left', 'edge-right');
-      if (edge) pen.classList.add('edge-' + edge);
-      localStorage.setItem('penEdge', edge || '');
+    function setEdge(next) {
+      edge = VALID_EDGES.includes(next) ? next : edge;
+      localStorage.setItem('penEdge', edge);
+      collapsed = false;
+      localStorage.setItem('penCollapsed', '0');
+      apply();
+    }
+
+    function setCollapsed(next) {
+      collapsed = next;
+      localStorage.setItem('penCollapsed', next ? '1' : '0');
+      if (next) setMenu(false);
       apply();
     }
 
     // 初始位置
-    const saved = localStorage.getItem('penEdge');
-    setEdge(saved || 'top');
+    apply();
 
-    // 向下滚动时顶栏更透明 + 更强模糊（原导航的悬浮感）
-    const onScroll = () => {
-      pen.classList.toggle('scrolled', window.scrollY > 8);
-    };
+    // 向下滚动时顶栏更透明 + 更强模糊
+    const onScroll = () => pen.classList.toggle('scrolled', window.scrollY > 8);
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
     // 展开 / 收起
-    toggle.addEventListener('click', () => {
-      collapsed = false;
-      localStorage.setItem('penCollapsed', '0');
-      apply();
-    });
+    toggle.addEventListener('click', () => setCollapsed(false));
+    collapseBtn.addEventListener('click', () => setCollapsed(true));
 
+    // Esc：先关菜单，再收起
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && pen.classList.contains('menu-open')) {
-        setMenu(false);
-        return;
-      }
-      if (e.key === 'Escape' && !collapsed) {
-        collapsed = true;
-        localStorage.setItem('penCollapsed', '1');
-        apply();
-      }
+      if (e.key !== 'Escape') return;
+      if (pen.classList.contains('menu-open')) { setMenu(false); return; }
+      if (!collapsed) setCollapsed(true);
     });
 
-    // ——— 移动端菜单（窄屏下导航项收进下拉面板） ———
-    const menuBtn = document.getElementById('penMenuBtn');
-    const linksEl = document.getElementById('penLinks');
-
+    // ——— 小屏 / 中窄屏下拉菜单（仅横排时生效） ———
     function setMenu(open) {
       pen.classList.toggle('menu-open', open);
       menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-
-    menuBtn.addEventListener('click', () => {
-      setMenu(!pen.classList.contains('menu-open'));
+    menuBtn.addEventListener('click', () => setMenu(!pen.classList.contains('menu-open')));
+    linksEl.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+    document.addEventListener('click', (e) => {
+      if (pen.classList.contains('menu-open') && !e.target.closest('#penCase')) setMenu(false);
     });
 
-    linksEl.addEventListener('click', (e) => {
-      if (e.target.closest('a')) setMenu(false);
-    });
-
-    // ——— 拖拽：拖动时收成小方块跟手，松手吸附最近边 ———
+    // ——— 拖拽：拖动时跟手，松手吸附最近边 ———
     let dragging = false;
-    let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    let moved = false;
+    let downX = 0, downY = 0;
     let lastX = 0, lastY = 0;
 
     function beginDrag(e) {
+      if (e.button != null && e.button !== 0) return;
       dragging = true;
-      const rect = bar.getBoundingClientRect();
-      startX = e.clientX; startY = e.clientY;
-      startLeft = rect.left; startTop = rect.top;
-      pen.classList.add('dragging');
+      moved = false;
+      downX = lastX = e.clientX;
+      downY = lastY = e.clientY;
+      const rect = pen.getBoundingClientRect();
+      pen.dataset.grabX = (e.clientX - rect.left) + 'px';
+      pen.dataset.grabY = (e.clientY - rect.top) + 'px';
       try { pen.setPointerCapture(e.pointerId); } catch (err) {}
     }
 
     function moveDrag(e) {
       if (!dragging) return;
-      pen.classList.add('is-collapsed'); // 拖动中跟手小方块
-      const size = 52;
-      const left = Math.max(8, Math.min(window.innerWidth - size - 8, e.clientX - size / 2));
-      const top = Math.max(8, Math.min(window.innerHeight - size - 8, e.clientY - size / 2));
-      lastX = e.clientX; lastY = e.clientY;
+      // 小于 6px 视作点击，不进入拖拽，避免点圆钮时轻微抖动误吸附
+      if (!moved && Math.hypot(e.clientX - downX, e.clientY - downY) < 6) return;
+      if (!moved) { moved = true; pen.classList.add('dragging'); }
+
+      const rect = pen.getBoundingClientRect();
+      const gx = parseFloat(pen.dataset.grabX || '26');
+      const gy = parseFloat(pen.dataset.grabY || '26');
+      let left = e.clientX - gx;
+      let top = e.clientY - gy;
+      left = Math.max(4, Math.min(window.innerWidth - rect.width - 4, left));
+      top = Math.max(30, Math.min(window.innerHeight - rect.height - 4, top));
       pen.style.left = left + 'px';
       pen.style.top = top + 'px';
       pen.style.right = 'auto';
       pen.style.bottom = 'auto';
+      pen.style.transform = 'none';
+      lastX = e.clientX;
+      lastY = e.clientY;
     }
 
     function endDrag() {
       if (!dragging) return;
       dragging = false;
       pen.classList.remove('dragging');
+      // 只是点击（未移动）：交给 click 处理，不做吸附
+      if (!moved) return;
       pen.style.left = '';
       pen.style.top = '';
       pen.style.right = '';
       pen.style.bottom = '';
+      pen.style.transform = '';
 
-      // 用指针位置判断吸附边（收起态 CSS 会固定到角落，不能用 pen rect）
       const cx = lastX, cy = lastY;
       const dx = Math.min(cx, window.innerWidth - cx);
       const dy = Math.min(cy, window.innerHeight - cy);
-
-      if (dx > 140 && dy > 140) {
-        // 角落：收成小图标
-        collapsed = true;
-        localStorage.setItem('penCollapsed', '1');
-        localStorage.removeItem('penEdge');
-        apply();
+      // 靠近角落：收起为圆钮
+      if (dx > 150 && dy > 150) {
+        setCollapsed(true);
       } else if (dx < dy) {
-        setEdge(cx < window.innerWidth / 2 ? 'left' : 'right'); // 竖排
+        setEdge(cx < window.innerWidth / 2 ? 'left' : 'right');
       } else {
-        setEdge(cy < window.innerHeight / 2 ? 'top' : 'bottom'); // 横排
+        setEdge(cy < window.innerHeight / 2 ? 'top' : 'bottom');
       }
     }
 
     handle.addEventListener('pointerdown', beginDrag);
+    toggle.addEventListener('pointerdown', beginDrag);
     window.addEventListener('pointermove', moveDrag);
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
 
     window.addEventListener('resize', () => {
-      if (!pen.dataset.edge) return;
-      setEdge(pen.dataset.edge);
+      if (pen.classList.contains('is-collapsed')) return;
+      document.body.classList.toggle('pen-side-left', edge === 'left');
+      document.body.classList.toggle('pen-side-right', edge === 'right');
     });
   })();
 </script>
 
 <style>
+  :global(:root) { --side-w: 66px; }
+
   .pen-case {
     position: fixed;
-    top: 30px;
-    left: 0;
-    right: 0;
     z-index: 40;
+    transition: top 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                bottom 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                right 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                height 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* ——— 展开态：嵌入型贴边（无悬浮阴影） ——— */
+  /* ——— 展开态定位 ——— */
+  .pen-case[data-edge="top"] {
+    top: 30px; left: 0; right: 0; bottom: auto;
+    width: auto; height: auto; transform: none;
+  }
+  .pen-case[data-edge="bottom"] {
+    top: auto; bottom: 0; left: 0; right: 0;
+    width: auto; height: auto; transform: none;
+  }
+  .pen-case[data-edge="left"] {
+    top: 30px; bottom: 0; left: 0; right: auto;
+    width: var(--side-w); transform: none;
+  }
+  .pen-case[data-edge="right"] {
+    top: 30px; bottom: 0; left: auto; right: 0;
+    width: var(--side-w); transform: none;
+  }
+
   .pen-bar {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.5rem 1rem;
-    background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+    gap: 0.85rem;
+    padding: 0.5rem 0.9rem;
+    background: color-mix(in srgb, var(--color-surface) 86%, transparent);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px dashed var(--color-border);
-    transition: top 260ms cubic-bezier(0.22, 1, 0.36, 1),
-                bottom 260ms cubic-bezier(0.22, 1, 0.36, 1),
-                left 260ms cubic-bezier(0.22, 1, 0.36, 1),
-                right 260ms cubic-bezier(0.22, 1, 0.36, 1),
-                flex-direction 260ms ease;
+    width: 100%;
+    height: 100%;
+    transition: opacity 200ms ease, background 200ms ease;
   }
 
-  /* 顶部：横排（默认） */
-  .pen-case.edge-top .pen-bar {
-    flex-direction: row;
-  }
-
-  /* 底部：横排（case 直接定位到底部） */
-  .pen-case.edge-bottom {
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-  }
-
-  .pen-case.edge-bottom .pen-bar {
+  .pen-case[data-edge="top"] .pen-bar { flex-direction: row; }
+  .pen-case[data-edge="bottom"] .pen-bar {
     flex-direction: row;
     border-bottom: none;
     border-top: 1px dashed var(--color-border);
   }
 
-  /* 左侧：竖排（嵌入侧边） */
-  .pen-case.edge-left {
-    top: 30px;
-    bottom: 0;
-    left: 0;
-    right: auto;
-    width: 60px;
-  }
-
-  .pen-case.edge-left .pen-bar {
+  .pen-case[data-edge="left"] .pen-bar,
+  .pen-case[data-edge="right"] .pen-bar {
     flex-direction: column;
     align-items: center;
-    height: 100%;
-    width: 60px;
+    gap: 0.4rem;
     padding: 0.75rem 0.4rem;
     border-bottom: none;
-    border-right: 1px dashed var(--color-border);
-    border-radius: 0;
+    justify-content: flex-start;
     overflow-y: auto;
+    overflow-x: hidden;
   }
+  .pen-case[data-edge="left"] .pen-bar { border-right: 1px dashed var(--color-border); }
+  .pen-case[data-edge="right"] .pen-bar { border-left: 1px dashed var(--color-border); }
 
-  /* 右侧：竖排（嵌入侧边） */
-  .pen-case.edge-right {
-    top: 30px;
-    bottom: 0;
-    left: auto;
-    right: 0;
-    width: 60px;
-  }
-
-  .pen-case.edge-right .pen-bar {
-    flex-direction: column;
-    align-items: center;
-    height: 100%;
-    width: 60px;
-    padding: 0.75rem 0.4rem;
-    border-bottom: none;
-    border-left: 1px dashed var(--color-border);
-    border-radius: 0;
-    overflow-y: auto;
-  }
-
-  /* 把手（拖动入口） */
+  /* 把手 */
   .pen-handle {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     gap: 2px;
-    width: 20px;
-    height: 32px;
+    width: 18px;
+    height: 30px;
     border-radius: 6px;
     cursor: grab;
     touch-action: none;
     flex-shrink: 0;
   }
-
   .pen-handle span {
     display: block;
-    width: 12px;
+    width: 11px;
     height: 2px;
     border-radius: 2px;
     background: var(--color-border);
   }
-
-  .pen-handle:hover {
-    background: var(--color-border);
-  }
-
-  .pen-handle:active {
-    cursor: grabbing;
-  }
+  .pen-handle:hover { background: var(--color-border); }
+  .pen-handle:active { cursor: grabbing; }
+  /* 竖排把手转成横向纹理 */
+  .pen-case[data-edge="left"] .pen-handle,
+  .pen-case[data-edge="right"] .pen-handle { flex-direction: row; width: 30px; height: 18px; }
+  .pen-case[data-edge="left"] .pen-handle span,
+  .pen-case[data-edge="right"] .pen-handle span { width: 2px; height: 11px; }
 
   /* logo */
   .pen-logo {
@@ -346,8 +344,8 @@ const isActive = (href) => {
     align-items: center;
     gap: 0.6rem;
     flex-shrink: 0;
+    text-decoration: none;
   }
-
   .pen-logo-mark {
     width: 34px;
     height: 34px;
@@ -360,49 +358,73 @@ const isActive = (href) => {
     align-items: center;
     justify-content: center;
     transform: rotate(-2deg);
+    flex-shrink: 0;
   }
+  .pen-case[data-edge="left"] .pen-logo-text,
+  .pen-case[data-edge="right"] .pen-logo-text { display: none; }
 
+  /* 收起按钮 */
+  .pen-collapse {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+  }
+  .pen-collapse:hover {
+    border-color: var(--color-border);
+    color: var(--color-accent);
+    background: var(--color-border);
+  }
+  .pen-case[data-edge="left"] .pen-collapse,
+  .pen-case[data-edge="right"] .pen-collapse { margin-top: auto; }
+
+  /* 导航链接 */
   .pen-links {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.7rem;
     flex: 1;
     min-width: 0;
     overflow-x: auto;
+    scrollbar-width: none;
   }
+  .pen-links::-webkit-scrollbar { display: none; }
 
-  /* 竖排时链接上下堆叠 */
-  .pen-case.edge-left .pen-links,
-  .pen-case.edge-right .pen-links {
+  .pen-case[data-edge="left"] .pen-links,
+  .pen-case[data-edge="right"] .pen-links {
     flex-direction: column;
     align-items: center;
-    gap: 0.25rem;
-    overflow-x: visible;
+    gap: 0.3rem;
+    width: 100%;
+    overflow: visible;
   }
 
-  .pen-group {
-    display: flex;
-    align-items: center;
-  }
-
-  .pen-group-label {
-    display: none;
-  }
-
-  .pen-case.edge-left .pen-group,
-  .pen-case.edge-right .pen-group {
+  .pen-group { display: flex; align-items: center; gap: 0.2rem; }
+  .pen-group-label { display: none; }
+  .pen-case[data-edge="left"] .pen-group,
+  .pen-case[data-edge="right"] .pen-group {
     flex-direction: column;
     align-items: center;
+    width: 100%;
   }
-
-  .pen-case.edge-left .pen-group:not(:first-child)::before,
-  .pen-case.edge-right .pen-group:not(:first-child)::before {
+  .pen-case[data-edge="left"] .pen-group:not(:first-child)::before,
+  .pen-case[data-edge="right"] .pen-group:not(:first-child)::before {
     content: '';
     display: block;
     width: 24px;
     height: 1px;
     background: var(--color-border);
-    margin: 0.35rem 0;
+    margin: 0.3rem 0;
   }
 
   .pen-link {
@@ -418,41 +440,47 @@ const isActive = (href) => {
     white-space: nowrap;
     transition: background 0.2s, color 0.2s;
   }
-
-  .pen-link:hover {
-    background: var(--color-border);
-    color: var(--color-text);
-  }
-
-  .pen-link.active {
-    color: var(--color-accent);
-    background: rgba(156, 107, 74, 0.08);
-    font-weight: 600;
-  }
-
-  .pen-icon {
-    font-size: 15px;
-    line-height: 1;
-  }
+  .pen-link:hover { background: var(--color-border); color: var(--color-text); }
+  .pen-link.active { color: var(--color-accent); background: rgba(156, 107, 74, 0.1); font-weight: 600; }
+  .pen-icon { font-size: 15px; line-height: 1; }
 
   .pen-tooltip {
     display: none;
+    position: absolute;
+    z-index: 5;
+    padding: 0.25rem 0.55rem;
+    border-radius: 6px;
+    background: var(--color-text);
+    color: var(--color-surface);
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
   }
 
-  /* 竖排：图标在上文字在下，且去掉 tooltip */
-  .pen-case.edge-left .pen-link,
-  .pen-case.edge-right .pen-link {
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.35rem 0.25rem;
-    font-size: 10px;
+  /* 竖排：只显示图标，文字改为悬浮 tooltip，避免 60px 内拥挤 */
+  .pen-case[data-edge="left"] .pen-link,
+  .pen-case[data-edge="right"] .pen-link {
+    flex-direction: row;
+    justify-content: center;
+    width: 44px;
+    padding: 0.5rem 0;
   }
+  .pen-case[data-edge="left"] .pen-label,
+  .pen-case[data-edge="right"] .pen-label { display: none; }
+  .pen-case[data-edge="left"] .pen-tooltip,
+  .pen-case[data-edge="right"] .pen-tooltip { display: block; top: 50%; transform: translateY(-50%); }
+  .pen-case[data-edge="left"] .pen-tooltip { left: calc(100% + 8px); }
+  .pen-case[data-edge="right"] .pen-tooltip { right: calc(100% + 8px); }
+  .pen-case[data-edge="left"] .pen-link:hover .pen-tooltip,
+  .pen-case[data-edge="right"] .pen-link:hover .pen-tooltip { opacity: 1; }
 
-  /* 移动端菜单按钮：桌面端不显示 */
+  /* 菜单按钮：仅横排中窄屏显示 */
   .pen-menu-btn {
     display: none;
     margin-left: auto;
-    width: 36px;
+    width: 34px;
     height: 32px;
     align-items: center;
     justify-content: center;
@@ -465,138 +493,116 @@ const isActive = (href) => {
     cursor: pointer;
     flex-shrink: 0;
   }
+  .pen-menu-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
-  .pen-menu-btn:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  /* 收起态：跟手小方块 / 角落小图标 */
+  /* ——— 收起态：圆钮停靠当前边中点，位置连贯 ——— */
   .pen-toggle {
     display: none;
     width: 52px;
     height: 52px;
-    border-radius: 14px;
-    border: 1px dashed var(--color-border);
-    background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+    position: absolute;
+    border-radius: 15px;
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     color: var(--color-accent);
-    font-size: 20px;
-    cursor: pointer;
+    font-size: 21px;
+    cursor: grab;
+    touch-action: none;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 6px 20px rgba(16, 24, 40, 0.1);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  }
+  .pen-toggle:hover { transform: scale(1.06); box-shadow: 0 8px 26px rgba(16, 24, 40, 0.16); }
+  .pen-toggle:active { cursor: grabbing; }
+
+  .pen-case.is-collapsed .pen-bar { opacity: 0; pointer-events: none; }
+  .pen-case.is-collapsed .pen-toggle { display: flex; }
+
+  /* 收起态：椭圆钮定位到对应边中点（与展开态同边，不再瞬移到角落） */
+  .pen-case.is-collapsed { width: 52px; height: 52px; }
+  .pen-case.is-collapsed[data-edge="top"] {
+    top: 34px; left: 50%; right: auto; bottom: auto; transform: translateX(-50%);
+  }
+  .pen-case.is-collapsed[data-edge="bottom"] {
+    top: auto; bottom: 14px; left: 50%; right: auto; transform: translateX(-50%);
+  }
+  .pen-case.is-collapsed[data-edge="left"] {
+    left: 10px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%);
+  }
+  .pen-case.is-collapsed[data-edge="right"] {
+    right: 10px; left: auto; top: 50%; bottom: auto; transform: translateY(-50%);
+  }
+  /* 无目标边（初始/角落）：停右下角 */
+  .pen-case.is-collapsed[data-edge=""] {
+    top: auto; bottom: 16px; left: auto; right: 16px; transform: none;
   }
 
-  .pen-toggle:hover {
-    transform: scale(1.05);
-  }
-
-  .pen-case.is-collapsed .pen-bar {
-    display: none;
-  }
-
-  .pen-case.is-collapsed .pen-toggle {
-    display: flex;
-  }
-
-  .pen-case.is-collapsed {
-    left: auto;
-    right: 1rem;
-    bottom: 1rem;
-    top: auto;
-  }
-
-  .pen-case.dragging {
-    transition: none;
-  }
-
+  .pen-case.dragging { transition: none !important; }
   .pen-case.scrolled .pen-bar {
-    background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
   }
 
-  /* 嵌入侧边时正文让位 */
-  :global(body.pen-side-left) :global(main) {
-    padding-left: 60px;
+  /* 正文让位：平滑过渡，且仅侧边展开时生效 */
+  :global(body) :global(main) {
+    transition: padding-left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding-right 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  :global(body.pen-side-left) :global(main) { padding-left: var(--side-w); }
+  :global(body.pen-side-right) :global(main) { padding-right: var(--side-w); }
 
-  :global(body.pen-side-right) :global(main) {
-    padding-right: 60px;
-  }
-
-  @media (max-width: 767px) {
-    :global(body.pen-side-left) :global(main),
-    :global(body.pen-side-right) :global(main) {
-      padding-left: 0;
-      padding-right: 0;
-    }
-  }
-
-  @media (max-width: 767px) {
-    .pen-logo-text {
-      display: none;
-    }
-
-    .pen-bar {
-      padding: 0.4rem 0.6rem;
-      position: relative;
-    }
-
-    .pen-menu-btn {
-      display: inline-flex;
-    }
-
-    /* 窄屏：导航项收进下拉面板，避免横向溢出点不到 */
-    .pen-links {
+  /* ——— 横排中窄屏：链接收进下拉菜单 ——— */
+  @media (max-width: 1200px) {
+    .pen-menu-btn { display: inline-flex; }
+    .pen-case[data-edge="top"] .pen-links,
+    .pen-case[data-edge="bottom"] .pen-links {
       display: none;
       position: absolute;
       top: 100%;
-      left: 0;
-      right: 0;
+      left: 0.5rem;
+      right: 0.5rem;
       flex: none;
       flex-direction: column;
       align-items: stretch;
       gap: 0;
       padding: 0.4rem 0.6rem 0.6rem;
       background: var(--color-surface);
-      border-bottom: 1px dashed var(--color-border);
-      box-shadow: 0 10px 24px rgba(16, 24, 40, 0.08);
+      border: 1px dashed var(--color-border);
+      border-radius: 0 0 12px 12px;
+      box-shadow: 0 12px 28px rgba(16, 24, 40, 0.12);
       max-height: 70vh;
       overflow-x: visible;
       overflow-y: auto;
     }
-
-    .pen-case.menu-open .pen-links {
-      display: flex;
-    }
-
-    .pen-group {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .pen-group + .pen-group {
+    .pen-case[data-edge="bottom"] .pen-links { top: auto; bottom: 100%; border-radius: 12px 12px 0 0; }
+    .pen-case.menu-open[data-edge="top"] .pen-links,
+    .pen-case.menu-open[data-edge="bottom"] .pen-links { display: flex; }
+    .pen-case[data-edge="top"] .pen-group,
+    .pen-case[data-edge="bottom"] .pen-group { flex-direction: column; align-items: stretch; }
+    .pen-case[data-edge="top"] .pen-group + .pen-group,
+    .pen-case[data-edge="bottom"] .pen-group + .pen-group {
       margin-top: 0.35rem;
       padding-top: 0.35rem;
       border-top: 1px dashed var(--color-border);
     }
+    .pen-case[data-edge="top"] .pen-link,
+    .pen-case[data-edge="bottom"] .pen-link { padding: 0.55rem 0.6rem; font-size: 14px; }
+  }
 
-    .pen-link {
-      padding: 0.55rem 0.6rem;
-      font-size: 14px;
-    }
+  @media (max-width: 767px) {
+    .pen-logo-text { display: none; }
+    .pen-bar { padding: 0.4rem 0.6rem; }
+    :global(body.pen-side-left) :global(main),
+    :global(body.pen-side-right) :global(main) { padding-left: 0; padding-right: 0; }
   }
 
   @media print {
-    .pen-case {
-      display: none !important;
-    }
+    .pen-case { display: none !important; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pen-bar,
-    .pen-toggle {
-      transition: none !important;
-    }
+    .pen-case, .pen-bar, .pen-toggle { transition: none !important; }
   }
 </style>

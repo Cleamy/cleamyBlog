@@ -4,6 +4,8 @@ import MacTopBar from '../components/MacTopBar.astro';
 import SearchPopup from '../components/SearchPopup.astro';
 import Footer from '../components/Footer.astro';
 import BackToTop from '../components/BackToTop.astro';
+import AdSlot from '../components/AdSlot.astro';
+import { ads } from '../data/ads';
 import '../styles/global.css';
 
 const { title, description, inArticle, canonical, jsonLd, ogType = 'website', ogImage } = Astro.props;
@@ -32,6 +34,15 @@ const rssURL = new URL(`${base}rss.xml`, siteUrl).href;
       <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     )}
     <meta name="author" content="Cleamy" />
+
+    {ads.enabled && ads.adsense.client && (
+      <script
+        is:inline
+        async
+        src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads.adsense.client}`}
+        crossorigin="anonymous"
+      ></script>
+    )}
 
     <meta property="og:site_name" content="Cleamy's Notes" />
     <meta property="og:type" content={ogType} />
@@ -68,6 +79,9 @@ const rssURL = new URL(`${base}rss.xml`, siteUrl).href;
       <main class="pt-[calc(4rem+30px)] md:pt-[calc(5rem+30px)] relative">
         <slot />
       </main>
+      <div class="container-page">
+        <AdSlot slot={ads.slots.footerBanner} />
+      </div>
       <Footer />
     </div>
 

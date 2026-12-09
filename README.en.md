@@ -1,36 +1,54 @@
-# CleamyPersonalBlog
+# Cleamy's Notes
 
-#### Description
-{**When you're done, you can delete the content in this README and update the file with details for others getting started with your repository**}
+A personal blog built with [Astro](https://astro.build/), themed as a handwritten sticky-note notebook: paper texture, handwriting fonts, and a draggable "pen case" navigation. It records notes on coding, English learning, reading, and daily life.
 
-#### Software Architecture
-Software architecture description
+Live site: <https://blog.aiustar.com>
 
-#### Installation
+## Features
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+- **Posts**: Astro Content Collections (MD/MDX) with categories, tags, archive, search, prev/next navigation, related posts, reading progress bar and TOC.
+- **Pen Case Nav**: a draggable floating navigation that snaps to screen edges, collapsible, with localStorage persistence.
+- **Toolbox**: 25 browser-local utilities (timestamp, lunar calendar, word count, JSON formatter, regex tester, mortgage calculator, etc.) — see `src/data/tools.ts`.
+- **English learning**: vocabulary enhancement, spaced-repetition review page `/review`, and a stats dashboard `/stats`.
+- **More pages**: masonry homepage, gallery, bookmarks, links, timeline, `/now`, RSS and sitemap.
+- **Themes**: light/dark mode, three accent colors, font-size control — preferences saved in localStorage.
+- **SEO**: per-page canonical / OG / Twitter tags, `BlogPosting` JSON-LD on posts, auto-generated sitemap and robots.txt.
+- **Comments**: Giscus (GitHub Discussions), lazy-loaded on scroll.
 
-#### Instructions
+## Quick start
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+```bash
+npm install
+npm run dev      # http://localhost:4321
+npm run build    # output: dist/
+npm run preview
+```
 
-#### Contribution
+Node.js 18+ recommended. The project is pinned to `astro@4.16.19`; check plugin compatibility before upgrading.
 
-1.  Fork the repository
-2.  Create Feat_xxx branch
-3.  Commit your code
-4.  Create Pull Request
+## Structure
 
+```
+src/
+├── components/       # UI components
+├── content/blog/     # posts (MD/MDX)
+├── data/             # site config, links, bookmarks, photos, tools
+│   └── config.ts     # email, GitHub/Gitee, AI, Giscus
+├── integrations/     # build-time: image base prefix, search index, vocab index
+├── layouts/          # BaseLayout (head / SEO / theme)
+├── pages/            # routes
+├── public/img/       # images
+└── styles/           # global CSS
+```
 
-#### Gitee Feature
+## Configuration
 
-1.  You can use Readme\_XXX.md to support different languages, such as Readme\_en.md, Readme\_zh.md
-2.  Gitee blog [blog.gitee.com](https://blog.gitee.com)
-3.  Explore open source project [https://gitee.com/explore](https://gitee.com/explore)
-4.  The most valuable open source project [GVP](https://gitee.com/gvp)
-5.  The manual of Gitee [https://gitee.com/help](https://gitee.com/help)
-6.  The most popular members  [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+Site-wide settings live in `src/data/config.ts` (`site`, `ai`, `giscus`). See the Chinese [README](./README.md) for details.
+
+## Writing posts
+
+Create a `.md`/`.mdx` file under `src/content/blog/` with frontmatter (`title`, `description`, `date`, `categories`, `tags`, `draft`). Put images in `public/img/` and reference them as `/img/xxx.png`; the build integration adds the deploy base prefix automatically.
+
+## Contributing
+
+Fork → create a `Feat_xxx` branch → commit → open a Pull Request.

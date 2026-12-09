@@ -5,6 +5,8 @@ import ArticleAi from '../../components/ArticleAi.astro';
 import Toc from '../../components/Toc.astro';
 import BackToTop from '../../components/BackToTop.astro';
 import VocabEnhance from '../../components/VocabEnhance.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { ads } from '../../data/ads';
 import { getCollection } from 'astro:content';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -82,8 +84,8 @@ const jsonLd = {
 const tocHeadings = (headings || []).filter((h) => h.depth >= 2 && h.depth <= 3);
 const tagPalette = ['#e8dcc0', '#cbd9c3', '#c5d3e0', '#e2c9c9', '#d5cce4', '#ead6c2'];
 const wrapperClass = tocHeadings.length > 0
-  ? 'mx-auto w-full max-w-[1040px] px-5 pt-6 grid lg:grid-cols-[clamp(180px,20%,240px)_minmax(0,1fr)] gap-8 lg:gap-10 items-start'
-  : 'mx-auto w-full max-w-[860px] px-5 pt-6';
+  ? 'mx-auto w-full max-w-[1040px] px-5 pt-4 grid grid-cols-1 lg:grid-cols-[clamp(180px,20%,240px)_minmax(0,1fr)] gap-6 lg:gap-8 items-start'
+  : 'mx-auto w-full max-w-[860px] px-5 pt-4';
 ---
 
 <BaseLayout title={post.data.title} description={post.data.description} inArticle ogType="article" canonical={canonical} jsonLd={jsonLd}>
@@ -94,8 +96,6 @@ const wrapperClass = tocHeadings.length > 0
 
     <article class="toc-note-card article-card">
       <span class="tape"></span>
-
-      <ArticleAi />
 
       <nav class="article-crumb">
         <a href={`${base}/`} data-zh="首页" data-en="Home">首页</a>
@@ -110,17 +110,31 @@ const wrapperClass = tocHeadings.length > 0
       </nav>
 
       <header class="article-head">
-        <div class="article-meta">
-          <span class="article-date-chip">✎ {formattedDate}</span>
-          <span class="article-meta-item">☕ 约 {readingTime} 分钟</span>
-          <span class="article-meta-item">{wordCount} 字</span>
+        <div class="article-eyebrow">
+          <span class="eyebrow-line"></span>
+          <span class="eyebrow-text">FIELD NOTES</span>
+          {(post.data.categories || []).slice(0, 1).map((cat) => (
+            <span class="eyebrow-cat">/ {cat}</span>
+          ))}
+          <span class="eyebrow-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
 
         <h1 class="article-title">
           <span class="hand-underline">{post.data.title}</span>
         </h1>
 
-        {post.data.description && <p class="article-desc">{post.data.description}</p>}
+        <div class="article-meta-bar">
+          <span class="article-date-chip">✎ {formattedDate}</span>
+          <span class="article-meta-stats">
+            <span class="article-meta-item">☕ 约 {readingTime} 分钟</span>
+            <span class="article-meta-dot">·</span>
+            <span class="article-meta-item">{wordCount} 字</span>
+          </span>
+        </div>
+
+        {post.data.description && (
+          <blockquote class="article-desc">{post.data.description}</blockquote>
+        )}
 
         <div class="article-tags">
           {(post.data.categories || []).map((cat, i) => (
@@ -138,12 +152,26 @@ const wrapperClass = tocHeadings.length > 0
         </div>
       </header>
 
-      <div class="prose-blog" data-post-body>
-        <Content />
+      <AdSlot slot={ads.slots.articleTop} />
+
+      <div class="article-body-wrap">
+        <div class="body-start-mark" aria-hidden="true">
+          <span class="body-start-line"></span>
+          <span class="body-start-dot"></span>
+          <span class="body-start-line"></span>
+        </div>
+        <div class="prose-blog" data-post-body>
+          <Content />
+        </div>
+        <div class="article-inline-ad" data-inline-ad hidden>
+          <AdSlot slot={ads.slots.articleInline} />
+        </div>
       </div>
       <!-- /post-body -->
 
       <VocabEnhance slug={slug} />
+
+      <AdSlot slot={ads.slots.articleBottom} />
 
       <div class="article-actions">
         <button id="copyLink" class="article-action" type="button">
@@ -195,6 +223,10 @@ const wrapperClass = tocHeadings.length > 0
         </section>
       )}
 
+      <div class="article-ai-slot">
+        <ArticleAi />
+      </div>
+
       <div class="article-giscus">
         <Giscus />
       </div>
@@ -227,6 +259,19 @@ const wrapperClass = tocHeadings.length > 0
       } catch {}
     });
 
+    // 将文中广告插入到正文第 3 段之后（只插一次）
+    (function () {
+      var holder = document.querySelector('[data-inline-ad]');
+      var prose = document.querySelector('.prose-blog[data-post-body]');
+      if (!holder || !prose) return;
+      var paragraphs = prose.querySelectorAll(':scope > p');
+      if (paragraphs.length < 3) { holder.remove(); return; }
+      var ad = holder.firstElementChild;
+      if (!ad) { holder.remove(); return; }
+      paragraphs[2].after(ad);
+      holder.remove();
+    })();
+
     // ← / → 翻到上一篇 / 下一篇
     document.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -243,13 +288,16 @@ const wrapperClass = tocHeadings.length > 0
 <style>
   .article-card {
     position: relative;
-    padding: 2.5rem 1.25rem 3rem;
-    border-top: 1px solid var(--color-border);
+    min-width: 0;
+    padding: 1.5rem 1.1rem 1.75rem;
+    border: 1px solid var(--color-border);
+    border-top: 2px solid var(--color-accent);
+    border-radius: 8px;
   }
 
   @media (min-width: 768px) {
     .article-card {
-      padding: 3rem 2.5rem 3.5rem;
+      padding: 1.75rem 2rem 2rem;
     }
   }
 
@@ -261,7 +309,7 @@ const wrapperClass = tocHeadings.length > 0
     gap: 0.4rem;
     font-size: 13px;
     color: var(--color-text-secondary);
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
   }
 
   .article-crumb a {
@@ -279,52 +327,188 @@ const wrapperClass = tocHeadings.length > 0
 
   /* 文章头部 */
   .article-head {
-    margin-bottom: 2rem;
-    padding-bottom: 1.75rem;
-    border-bottom: 2px dashed var(--color-border);
+    margin-bottom: 1.4rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .article-meta {
+  /* 栏目标签 FIELD NOTES */
+  .article-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .eyebrow-line {
+    width: 28px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .eyebrow-line::after {
+    content: '';
+    position: absolute;
+    right: -5px;
+    top: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-accent);
+  }
+
+  .eyebrow-text {
+    font-family: 'Caveat', cursive;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--color-accent);
+    line-height: 1;
+  }
+
+  .eyebrow-cat {
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+    letter-spacing: 0.02em;
+  }
+
+  .eyebrow-dots {
+    display: inline-flex;
+    gap: 5px;
+    margin-left: auto;
+  }
+
+  .eyebrow-dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-border);
+  }
+
+  .eyebrow-dots i:first-child {
+    background: var(--color-accent-light);
+  }
+
+  .article-title {
+    font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    color: var(--color-text);
+  }
+  .article-title :global(.hand-underline)::after {
+    left: 0;
+    right: auto;
+    bottom: -4px;
+    width: 40px;
+    height: 3px;
+    background: var(--color-accent);
+    border-radius: 2px;
+  }
+
+  /* 元信息横条：日期贴纸 + 阅读统计 */
+  .article-meta-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem 1rem;
-    margin-bottom: 1.1rem;
+    margin-top: 1rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
   }
-
+  .article-meta-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-left: auto;
+  }
   .article-meta-item {
     font-size: 13px;
     color: var(--color-text-secondary);
   }
-
-  .article-title {
-    font-size: clamp(1.7rem, 4.6vw, 2.6rem);
-    font-weight: 700;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
+  .article-meta-dot {
+    color: var(--color-border);
+    font-size: 14px;
   }
 
+  /* 引言式摘要 */
   .article-desc {
-    margin-top: 1rem;
-    font-size: 1.02rem;
+    position: relative;
+    margin: 1rem 0 0;
+    padding: 0.7rem 1rem 0.7rem 2.2rem;
+    font-size: 1rem;
     line-height: 1.75;
     color: var(--color-text-secondary);
-    border-left: 3px dashed var(--color-accent);
-    padding-left: 0.9rem;
+    background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+    border-left: 3px solid var(--color-accent);
+    border-radius: 0 5px 5px 0;
+  }
+
+  .article-desc::before {
+    content: '"';
+    position: absolute;
+    top: -0.3rem;
+    left: 0.75rem;
+    font-family: 'Caveat', cursive;
+    font-size: 2.8rem;
+    line-height: 1;
+    color: var(--color-accent);
+    opacity: 0.35;
+  }
+
+  /* 文中广告：在正文段落间居中展示 */
+  .prose-blog :global(.ad-slot) {
+    margin: 2rem auto;
+  }
+  .prose-blog :global(.ad-slot--box) {
+    float: none;
+  }
+
+  /* 正文开始装饰 */
+  .article-body-wrap {
+    position: relative;
+  }
+  .body-start-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 auto 1.25rem;
+    width: min(220px, 60%);
+  }
+  .body-start-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-border));
+  }
+  .body-start-line:last-child {
+    background: linear-gradient(90deg, var(--color-border), transparent);
+  }
+  .body-start-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 15%, transparent);
   }
 
   .article-tags {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    margin-top: 1.25rem;
+    gap: 0.45rem;
+    margin-top: 1rem;
   }
 
   .article-tags .tag-chip {
     display: inline-flex;
     align-items: center;
-    padding: 0.25rem 0.75rem;
+    padding: 0.28rem 0.8rem;
     font-size: 13px;
     text-decoration: none;
   }
@@ -333,10 +517,15 @@ const wrapperClass = tocHeadings.length > 0
     font-size: 13px;
     color: var(--color-text-secondary);
     text-decoration: none;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-border) 45%, transparent);
+    transition: color 0.2s, background 0.2s;
   }
 
   .article-tag:hover {
     color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   }
 
   /* 底部操作条 */
@@ -344,19 +533,19 @@ const wrapperClass = tocHeadings.length > 0
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
-    margin-top: 3.5rem;
-    padding-top: 1.5rem;
-    border-top: 2px dashed var(--color-border);
+    gap: 0.5rem;
+    margin-top: 2.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
   }
 
   .article-action {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.4rem 0.85rem;
+    padding: 0.35rem 0.75rem;
     border: 1px solid var(--color-border);
-    border-radius: 999px;
+    border-radius: 6px;
     background: var(--color-surface);
     color: var(--color-text-secondary);
     font-size: 13px;
@@ -380,8 +569,8 @@ const wrapperClass = tocHeadings.length > 0
   /* 上一篇 / 下一篇 */
   .post-nav {
     display: grid;
-    gap: 0.75rem;
-    margin-top: 1.75rem;
+    gap: 0.6rem;
+    margin-top: 1.25rem;
   }
 
   @media (min-width: 768px) {
@@ -393,10 +582,10 @@ const wrapperClass = tocHeadings.length > 0
   .post-nav-card {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.9rem 1rem;
+    gap: 0.65rem;
+    padding: 0.7rem 0.9rem;
     border: 1px solid var(--color-border);
-    border-radius: 14px;
+    border-radius: 8px;
     background: color-mix(in srgb, var(--color-surface) 70%, transparent);
     text-decoration: none;
     color: var(--color-text);
@@ -444,7 +633,7 @@ const wrapperClass = tocHeadings.length > 0
 
   /* 相关文章 */
   .related-block {
-    margin-top: 2.5rem;
+    margin-top: 1.75rem;
   }
 
   .related-title {
@@ -468,10 +657,10 @@ const wrapperClass = tocHeadings.length > 0
   .related-card {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.85rem 1rem;
-    border: 1px dashed var(--color-border);
-    border-radius: 12px;
+    gap: 0.25rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
     text-decoration: none;
     color: var(--color-text);
     transition: border-color 0.2s, background 0.2s;
@@ -493,7 +682,21 @@ const wrapperClass = tocHeadings.length > 0
     line-height: 1.5;
   }
 
+  /* AI 占位移到文末后，弱化其视觉重量 */
+  .article-ai-slot {
+    margin-top: 1.75rem;
+  }
+
+  .article-ai-slot :global(.paper-card) {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  }
+
+  .article-ai-slot :global(.paper-card:hover) {
+    transform: none;
+  }
+
   .article-giscus {
-    margin-top: 2.5rem;
+    margin-top: 1.75rem;
   }
 </style>

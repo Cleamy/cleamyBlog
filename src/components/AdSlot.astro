@@ -1,0 +1,115 @@
+---
+import { ads, slotActive, type AdSlot } from '../data/ads';
+
+interface Props {
+  slot: AdSlot;
+  class?: string;
+}
+const { slot, class: className = '' } = Astro.props;
+const active = slotActive(slot);
+const isBox = slot.shape === 'box';
+---
+
+{active && (
+  <div
+    class:list={['ad-slot', isBox ? 'ad-slot--box' : 'ad-slot--full', className]}
+    data-ad-type={slot.type}
+  >
+    <span class="ad-slot__badge" aria-label="广告">广告</span>
+
+    {slot.type === 'image' && (
+      <a
+        class="ad-slot__link"
+        href={slot.url || '#'}
+        target={slot.url?.startsWith('http') ? '_blank' : undefined}
+        rel={slot.url?.startsWith('http') ? 'noopener noreferrer' : undefined}
+        aria-label={slot.alt || '广告'}
+      >
+        <img src={slot.image} alt={slot.alt || '广告'} loading="eager" decoding="async" />
+      </a>
+    )}
+
+    {slot.type === 'html' && (
+      <div class="ad-slot__html" set:html={slot.html} />
+    )}
+
+    {slot.type === 'adsense' && (
+      <ins
+        class="adsbygoogle"
+        style="display:block"
+        data-ad-client={ads.adsense.client}
+        data-ad-slot={slot.slot}
+        data-ad-format={slot.format || 'auto'}
+        data-full-width-responsive="true"
+      ></ins>
+    )}
+  </div>
+)}
+
+{slot.type === 'adsense' && active && (
+  <script is:inline>
+    (adsbygoogle = window.adsbygoogle || []).push({});
+  </script>
+)}
+
+<style>
+  .ad-slot {
+    position: relative;
+    margin: 1.75rem 0;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .ad-slot--full {
+    width: 100%;
+  }
+  .ad-slot--box {
+    width: 100%;
+    max-width: 320px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .ad-slot__badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 2;
+    padding: 1px 6px;
+    font-size: 10px;
+    line-height: 16px;
+    letter-spacing: 0.05em;
+    color: var(--color-text-secondary, #888);
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 4px;
+    opacity: 0.75;
+  }
+  .dark .ad-slot__badge {
+    background: rgba(0, 0, 0, 0.6);
+  }
+  .ad-slot__link {
+    display: block;
+    line-height: 0;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .ad-slot__link img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 1px dashed var(--color-border, #ddd);
+    transition: opacity 0.2s;
+  }
+  .ad-slot__link:hover img {
+    opacity: 0.92;
+  }
+  .ad-slot__html {
+    min-height: 60px;
+  }
+  /* AdSense 响应式容器始终占满宽度 */
+  .ad-slot ins.adsbygoogle {
+    display: block !important;
+    width: 100% !important;
+  }
+</style>

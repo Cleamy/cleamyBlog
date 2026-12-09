@@ -1,4 +1,5 @@
 ---
+import { site } from '../data/config';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const SUB_DATA: Record<string, any[]> = {
   text: [
@@ -20,10 +21,10 @@ const SUB_DATA: Record<string, any[]> = {
     { radio: 'lang', label: 'English', value: 'en' },
   ],
   author: [
-    { link: 'https://github.com/cleamy', label: '作者主页', blank: true },
-    { link: 'mailto:keycleamy@gmail.com', label: '邮箱' },
-    { link: 'https://github.com/cleamy', label: 'GitHub' },
-    { link: 'https://gitee.com/cleamy/cleamy-personal-blog', label: 'Gitee', blank: true },
+    { link: site.github, label: '作者主页', blank: true },
+    { link: `mailto:${site.email}`, label: '邮箱' },
+    { link: site.github, label: 'GitHub', blank: true },
+    { link: site.gitee, label: 'Gitee', blank: true },
   ],
   commands: [
     { label: '本站命令', isLabel: true },
@@ -59,7 +60,7 @@ const SUB_DATA: Record<string, any[]> = {
       <button class="mb-btn" data-flyout="fly-help">帮助</button>
       <div class="mb-flyout" id="fly-help" hidden>
         <div class="mb-row has-sub" data-sub="fly-sub-author">作者<span class="mb-arrow">▸</span></div>
-        <div class="mb-row" data-mail="keycleamy@gmail.com">反馈…</div>
+        <div class="mb-row" data-mail={site.email}>反馈…</div>
         <div class="mb-row has-sub" data-sub="fly-sub-commands">命令<span class="mb-arrow">▸</span></div>
       </div>
     </div>

@@ -5,6 +5,19 @@ const { repo = giscus.repo, repoId = giscus.repoId, category = giscus.category, 
 const configured = Boolean(repoId && categoryId && !repoId.includes('placeholder') && !categoryId.includes('placeholder'));
 ---
 
+{!configured && (
+  <div class="paper-card p-6 mt-10 reveal">
+    <h3 class="font-bold text-lg mb-2 flex items-center gap-2">
+      <span class="text-2xl">💬</span>
+      <span>评论区</span>
+    </h3>
+    <p class="text-sm text-[var(--color-text-secondary)]">
+      评论功能待配置：在 <code>src/data/config.ts</code> 中填写 giscus 的 repoId 与 categoryId 后自动启用。
+      获取方法见 <a class="text-accent hover:underline" href="https://giscus.app/" target="_blank" rel="noopener noreferrer">giscus.app</a>。
+    </p>
+  </div>
+)}
+
 {configured && (
   <div
     class="paper-card p-6 mt-10 reveal"

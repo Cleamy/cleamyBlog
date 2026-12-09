@@ -4,6 +4,19 @@ import { ai } from '../data/config';
 const configured = Boolean(ai.endpoint && ai.model);
 ---
 
+{!configured && (
+  <div class="paper-card p-5 mt-6 reveal opacity-70">
+    <div class="flex items-center gap-2 mb-1">
+      <span class="text-xl">✨</span>
+      <h3 class="font-bold">AI 助手（实验）</h3>
+      <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)]">未启用</span>
+    </div>
+    <p class="text-sm text-[var(--color-text-secondary)]">
+      如需启用，请在 <code>src/data/config.ts</code> 中填写 <code>ai.endpoint</code> 与 <code>ai.model</code>（兼容 OpenAI Chat Completions 格式的端点）。
+    </p>
+  </div>
+)}
+
 {configured && (
   <div
     class="ai-panel paper-card p-5 mt-6 reveal"
