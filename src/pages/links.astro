@@ -51,20 +51,33 @@ const host = (url) => {
         </div>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {byCategory(cat).map((b) => (
-            <div class="paper-card p-4 bookmark-wrap" data-search={searchable(b)} data-cat={cat} data-key={b.url}>
-              <a href={b.url} target="_blank" rel="noopener noreferrer" class="bookmark-card block">
+            <div
+              class="paper-card p-4 bookmark-wrap"
+              role="button"
+              tabindex="0"
+              data-search={searchable(b)}
+              data-cat={cat}
+              data-key={b.url}
+              data-name={b.name}
+              data-desc={b.desc}
+              data-detail={b.detail || ''}
+              data-icon={b.icon || ''}
+              data-tags={(b.tags || []).join('|')}
+              data-host={host(b.url)}
+              aria-label={`查看 ${b.name} 的详情`}
+            >
+              <div class="bookmark-card">
                 <div class="flex items-start gap-3">
                   {b.icon && <span class="text-xl">{b.icon}</span>}
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                       <span class="font-bold text-sm truncate">{b.name}</span>
-                      <svg class="w-3 h-3 text-[var(--color-text-secondary)] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
                     </div>
                     <p class="text-xs text-[var(--color-text-secondary)] mt-1 line-clamp-2">{b.desc}</p>
                     <p class="text-[11px] text-[var(--color-text-secondary)] opacity-70 mt-1 truncate">{host(b.url)}</p>
                   </div>
                 </div>
-              </a>
+              </div>
               <button type="button" class="tool-fav" data-fav={b.url} aria-label="收藏书签" title="收藏">☆</button>
             </div>
           ))}
@@ -73,6 +86,37 @@ const host = (url) => {
     ))}
     <p id="bmNone" class="hidden text-center text-[var(--color-text-secondary)] py-16">没有找到匹配的书签。</p>
   </section>
+
+  <div class="bm-modal" id="bmModal" hidden>
+    <div class="bm-backdrop" data-bm-close></div>
+    <div class="bm-dialog" role="dialog" aria-modal="true" aria-labelledby="bmTitle" tabindex="-1">
+      <button type="button" class="bm-close" data-bm-close aria-label="关闭">×</button>
+      <div class="bm-head">
+        <span class="bm-icon" data-bm-icon></span>
+        <div class="min-w-0">
+          <h3 id="bmTitle" class="bm-title" data-bm-name></h3>
+          <p class="bm-meta"><span data-bm-cat></span><span class="bm-dot">·</span><span data-bm-host></span></p>
+        </div>
+      </div>
+      <p class="bm-desc" data-bm-desc></p>
+      <p class="bm-detail" data-bm-detail></p>
+      <div class="bm-tags" data-bm-tags></div>
+      <p class="bm-url" data-bm-url></p>
+      <div class="bm-actions">
+        <a class="tool-btn bm-open" data-bm-open target="_blank" rel="noopener noreferrer">打开站点 ↗</a>
+        <button type="button" class="tool-btn" data-bm-copy>复制链接</button>
+        <button type="button" class="tool-btn" data-bm-fav>☆ 收藏</button>
+        <span class="bm-nav">
+          <button type="button" class="tool-btn" data-bm-prev aria-label="上一个">←</button>
+          <button type="button" class="tool-btn" data-bm-next aria-label="下一个">→</button>
+        </span>
+      </div>
+      <div class="bm-related-wrap">
+        <p class="bm-related-title">同分组的其他书签</p>
+        <div class="bm-related" data-bm-related></div>
+      </div>
+    </div>
+  </div>
 
   <script is:inline>
     const input = document.getElementById('bmSearch');
@@ -141,11 +185,122 @@ const host = (url) => {
     document.addEventListener('click', (e) => {
       const fav = e.target.closest('[data-fav]');
       if (!fav) return;
+      e.stopPropagation();
       const key = fav.dataset.fav;
       favs = favs.includes(key) ? favs.filter((k) => k !== key) : [key, ...favs];
       try { localStorage.setItem('favBookmarks', JSON.stringify(favs)); } catch (err) {}
       paintFavs();
       if (cat === '__fav') apply();
+      if (current) paintModalFav();
+    });
+
+    /* ——— 详情弹窗：点卡片先看内容，需要再自己打开站点 ——— */
+    const modal = document.getElementById('bmModal');
+    const dialog = modal.querySelector('.bm-dialog');
+    const cards = [...document.querySelectorAll('.bookmark-wrap')];
+    let current = null;
+    const visibleCards = () => cards.filter((c) => c.style.display !== 'none');
+
+    function paintModalFav() {
+      if (!current) return;
+      const on = favs.includes(current.dataset.key);
+      const b = modal.querySelector('[data-bm-fav]');
+      b.textContent = on ? '★ 已收藏' : '☆ 收藏';
+      b.classList.toggle('is-on', on);
+    }
+
+    function show(card) {
+      current = card;
+      const d = card.dataset;
+      modal.querySelector('[data-bm-name]').textContent = d.name;
+      modal.querySelector('[data-bm-cat]').textContent = d.cat;
+      modal.querySelector('[data-bm-host]').textContent = d.host;
+      modal.querySelector('[data-bm-desc]').textContent = d.desc;
+      const detail = modal.querySelector('[data-bm-detail]');
+      detail.textContent = d.detail || '';
+      detail.style.display = d.detail ? '' : 'none';
+      const icon = modal.querySelector('[data-bm-icon]');
+      icon.textContent = d.icon || '';
+      icon.style.display = d.icon ? '' : 'none';
+      const tags = modal.querySelector('[data-bm-tags]');
+      tags.textContent = '';
+      (d.tags ? d.tags.split('|') : []).filter(Boolean).forEach((t) => {
+        const s = document.createElement('span');
+        s.className = 'bm-tag';
+        s.textContent = '#' + t;
+        tags.appendChild(s);
+      });
+      modal.querySelector('[data-bm-url]').textContent = d.key;
+      modal.querySelector('[data-bm-open]').href = d.key;
+      const related = modal.querySelector('[data-bm-related]');
+      related.textContent = '';
+      const others = cards.filter((c) => c !== card && c.dataset.cat === d.cat).slice(0, 6);
+      others.forEach((c) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tool-btn bm-rel';
+        b.textContent = c.dataset.name;
+        b.addEventListener('click', () => show(c));
+        related.appendChild(b);
+      });
+      modal.querySelector('.bm-related-wrap').style.display = others.length ? '' : 'none';
+      paintModalFav();
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      dialog.focus();
+    }
+
+    function close() {
+      if (modal.hidden) return;
+      modal.hidden = true;
+      document.body.style.overflow = '';
+      if (current) current.focus();
+      current = null;
+    }
+
+    function step(delta) {
+      const list = visibleCards();
+      if (!current || !list.length) return;
+      const i = list.indexOf(current);
+      show(list[(i + delta + list.length) % list.length]);
+    }
+
+    cards.forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('[data-fav]')) return;
+        show(card);
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.target.closest('[data-fav]')) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(card); }
+      });
+    });
+
+    modal.addEventListener('click', (e) => { if (e.target.closest('[data-bm-close]')) close(); });
+    modal.querySelector('[data-bm-copy]').addEventListener('click', (e) => {
+      if (!current) return;
+      const b = e.currentTarget;
+      navigator.clipboard && navigator.clipboard.writeText(current.dataset.key);
+      b.textContent = '已复制';
+      setTimeout(() => { b.textContent = '复制链接'; }, 1400);
+    });
+    modal.querySelector('[data-bm-fav]').addEventListener('click', () => {
+      if (!current) return;
+      const key = current.dataset.key;
+      favs = favs.includes(key) ? favs.filter((k) => k !== key) : [key, ...favs];
+      try { localStorage.setItem('favBookmarks', JSON.stringify(favs)); } catch (err) {}
+      paintFavs();
+      paintModalFav();
+      if (cat === '__fav') apply();
+    });
+    modal.querySelector('[data-bm-prev]').addEventListener('click', () => step(-1));
+    modal.querySelector('[data-bm-next]').addEventListener('click', () => step(1));
+
+    document.addEventListener('keydown', (e) => {
+      if (modal.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
     });
 
     paintFavs();
@@ -188,6 +343,15 @@ const host = (url) => {
 
     .bookmark-wrap {
       position: relative;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .bookmark-wrap:hover,
+    .bookmark-wrap:focus-visible {
+      transform: translateY(-2px);
+      border-color: var(--color-accent);
+      outline: none;
     }
 
     .bookmark-wrap .bookmark-card {
@@ -215,6 +379,177 @@ const host = (url) => {
 
     .tool-fav.is-on {
       color: var(--color-accent);
+    }
+
+    /* 详情弹窗 */
+    .bm-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .bm-modal[hidden] {
+      display: none;
+    }
+
+    .bm-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(40, 32, 22, 0.45);
+      backdrop-filter: blur(2px);
+    }
+
+    .bm-dialog {
+      position: relative;
+      width: min(34rem, 100%);
+      max-height: min(84vh, 40rem);
+      overflow-y: auto;
+      padding: 1.4rem 1.4rem 1.2rem;
+      border-radius: 12px;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface);
+      box-shadow: 0 18px 48px rgba(40, 32, 22, 0.28);
+      outline: none;
+    }
+
+    .bm-close {
+      position: absolute;
+      top: 0.7rem;
+      right: 0.8rem;
+      width: 2rem;
+      height: 2rem;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: var(--color-bg);
+      color: var(--color-text-secondary);
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .bm-close:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .bm-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding-right: 2.2rem;
+    }
+
+    .bm-icon {
+      font-size: 1.7rem;
+      line-height: 1.2;
+    }
+
+    .bm-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .bm-meta {
+      font-size: 0.78rem;
+      color: var(--color-text-secondary);
+      margin: 0.2rem 0 0;
+    }
+
+    .bm-dot {
+      margin: 0 0.4rem;
+      opacity: 0.5;
+    }
+
+    .bm-desc {
+      margin: 1rem 0 0;
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .bm-detail {
+      margin: 0.5rem 0 0;
+      font-size: 0.86rem;
+      line-height: 1.7;
+      color: var(--color-text-secondary);
+      padding-left: 0.75rem;
+      border-left: 2px dashed var(--color-border);
+    }
+
+    .bm-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.75rem;
+    }
+
+    :global(.bm-tag) {
+      font-size: 0.72rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+    }
+
+    .bm-url {
+      margin: 0.75rem 0 0;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      color: var(--color-text-secondary);
+      word-break: break-all;
+    }
+
+    .bm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .bm-open {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .bm-nav {
+      margin-left: auto;
+      display: inline-flex;
+      gap: 0.35rem;
+    }
+
+    [data-bm-fav].is-on {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .bm-related-wrap {
+      margin-top: 1rem;
+      padding-top: 0.85rem;
+      border-top: 1px dashed var(--color-border);
+    }
+
+    .bm-related-title {
+      font-size: 0.75rem;
+      color: var(--color-text-secondary);
+      margin: 0 0 0.5rem;
+    }
+
+    .bm-related {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    :global(.bm-rel) {
+      font-size: 0.78rem;
+      padding: 0.3rem 0.6rem;
     }
   </style>
 </BaseLayout>
