@@ -376,11 +376,11 @@
   var klineStat = { sina: 0, east: 0, none: 0 };
 
   /* 备用 K 线源：东方财富（新浪接口不可达时使用，同时覆盖港股/美股指数） */
-  function fetchHistEast(id) {
+  function fetchHistEast(id, len) {
     var p = String(id).split('.');
     if (p.length !== 2) return Promise.resolve([]);
     var url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + p[0] + '.' + p[1] +
-      '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=101&fqt=1&end=20500101&lmt=' + HIST_FETCH;
+      '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=101&fqt=1&end=20500101&lmt=' + (len || HIST_FETCH);
     return jsonp(url, 'cb').then(function (res) {
       var kl = res && res.data && res.data.klines;
       if (!kl || !kl.length) return [];
@@ -428,6 +428,36 @@
         histCache[id] = { t: Date.now(), bars: bars };
         store.set('quantHist', histCache);
       }
+      return bars;
+    });
+  }
+
+  /* 长历史（约五年）：只放在内存里，不写 localStorage，避免撑爆配额。
+     月度收益矩阵、长期风险指标和信号历史验证都靠它。 */
+  var longHist = {};
+  function fetchLongHist(id, len) {
+    var n = len || 1200;
+    if (longHist[id]) return Promise.resolve(longHist[id]);
+    var sym = sinaSymbol(id);
+    var viaSina = Promise.resolve([]);
+    if (sym) {
+      var name = cbName('qhk');
+      var src = 'https://quotes.sina.cn/cn/api/jsonp_v2.php/' + name + '=/CN_MarketDataService.getKLineData?symbol=' +
+        sym + '&scale=240&ma=no&datalen=' + n;
+      viaSina = jsonpVar(src, name).then(function (list) {
+        return (list || []).map(function (it) {
+          return { d: it.day, o: Number(it.open), h: Number(it.high), l: Number(it.low), c: Number(it.close), v: Number(it.volume) };
+        }).filter(function (b) { return isFinite(b.c) && b.c > 0; });
+      }).catch(function () { return []; });
+    }
+    return viaSina.then(function (bars) {
+      if (bars.length) return bars;
+      return fetchHistUs(id).then(function (b1) {
+        if (b1.length) return b1.slice(-n);
+        return fetchHistEast(id, n);
+      });
+    }).then(function (bars) {
+      longHist[id] = bars;
       return bars;
     });
   }
@@ -1836,6 +1866,7 @@
     benchIds: benchIds,
     benchName: benchName,
     fetchHist: function (id) { return loadHist(id); },
+    fetchLongHist: fetchLongHist,
     fetchQuotes: function (ids) {
       return fetchEastmoney(ids).catch(function () { return fetchTencent(ids); });
     },
