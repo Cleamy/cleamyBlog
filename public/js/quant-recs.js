@@ -1468,6 +1468,7 @@
     openFundDetail: openFundDetail,
     closeFundDetail: closeFundDetail,
     fetchFundFull: fetchFundFull,
+    fetchFundHold: fetchFundHold,
     navChart: navChart,
     evRadar: evRadar,
     loadFundRecs: loadFundRecs,

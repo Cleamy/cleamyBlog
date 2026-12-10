@@ -330,6 +330,31 @@ const STOCK_BOARDS = [
         </p>
       </section>
 
+      <!-- ——— 自选组合分析 ——— -->
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">自选组合</h2>
+        </div>
+        <div class="paper-card p-4 md:p-5 lively-skip" data-q-port></div>
+        <p class="q-note mt-3">
+          把自选股按等权拼成一个组合，看它整体今天涨跌、近 5/20/60 日表现、年化、波动、回撤和夏普，
+          并和沪深300 放在一起比。平均相关越高说明这些股票越「同涨同跌」，分散风险的效果越差。
+        </p>
+      </section>
+
+      <!-- ——— 信号与预警 ——— -->
+      <section class="mb-10">
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">信号与预警</h2>
+        </div>
+        <div class="paper-card p-4 md:p-5 lively-skip" data-q-alerts></div>
+        <p class="q-note mt-3">
+          逐个检查指数和自选股：创 60 日新高/新低、跌破 MA20/MA60、RSI 超买超卖、近 120 日回撤、年化波动、量比，
+          再把均线、MACD、KDJ、RSI、BOLL、量能六个技术指标合成一句「偏多 / 偏空 / 多空分歧」。点名字可以打开详情。
+          这些都是历史统计，<strong>不是买卖信号，也不构成任何投资建议</strong>。
+        </p>
+      </section>
+
       <!-- ——— 主题 / 板块量化 ——— -->
       <section class="mb-10" data-q-theme-root>
         <div class="q-head">
@@ -454,6 +479,12 @@ const STOCK_BOARDS = [
           <span class="q-legend"><i class="q-lg-ma5"></i>MA5 <i class="q-lg-ma20"></i>MA20 <i class="q-lg-up"></i>涨 <i class="q-lg-dn"></i>跌</span>
         </div>
         <div class="q-d-grid" data-q-d-grid></div>
+        <h4 class="q-fd-h mt-4">今日分时</h4>
+        <div data-q-d-intraday></div>
+        <h4 class="q-fd-h mt-4">技术信号</h4>
+        <div data-q-d-signals></div>
+        <h4 class="q-fd-h mt-4">评分拆解</h4>
+        <div data-q-d-factors></div>
         <h4 class="q-fd-h mt-4">跟哪些指数走（日收益相关系数）</h4>
         <div data-q-d-corr></div>
         <p class="q-note">指标基于最近 130 个交易日的收盘价在浏览器本地计算，仅供参考，不构成投资建议。</p>
@@ -513,6 +544,8 @@ const STOCK_BOARDS = [
         <button type="button" class="tool-chip" data-q-fd-tab="corr" role="tab" aria-selected="false">跟谁走</button>
       </div>
       <div data-q-fd-body class="q-fd-body"></div>
+      <h4 class="q-fd-h mt-4">今日重仓估算</h4>
+      <div data-q-fd-est></div>
       <p class="q-note">净值与排名来自天天基金公开数据，指标在浏览器本地计算，仅供参考，不构成投资建议。</p>
     </div>
   </div>
@@ -521,6 +554,7 @@ const STOCK_BOARDS = [
   <script src={`${base}/js/quant-recs.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-compare.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-theme.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-extra.js?v=${assetVer}`} defer></script>
 
   <style>
     .q-controls {
@@ -1335,6 +1369,158 @@ const STOCK_BOARDS = [
     :global(.q-theme-create .q-search-wrap) {
       position: relative;
       min-width: 14rem;
+    }
+
+    :global(.q-idx-spark) {
+      margin-top: 0.35rem;
+      min-height: 2.6rem;
+    }
+
+    :global(.q-idx-spark svg),
+    :global(.q-intra svg) {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    :global(.q-sig-sum) {
+      margin: 0.2rem 0 0.5rem;
+      font-weight: 600;
+    }
+
+    :global(.q-sig-sum i) {
+      font-style: normal;
+      font-weight: 400;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-sigs) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    :global(.q-sig) {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.55rem;
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    :global(.q-sig b) {
+      font-weight: 600;
+    }
+
+    :global(.q-sig.is-up) {
+      border-color: rgba(192, 57, 43, 0.5);
+      background: rgba(192, 57, 43, 0.1);
+    }
+
+    :global(.q-sig.is-dn) {
+      border-color: rgba(30, 132, 73, 0.5);
+      background: rgba(30, 132, 73, 0.1);
+    }
+
+    :global(.q-fac) {
+      list-style: none;
+      margin: 0.3rem 0;
+      padding: 0;
+    }
+
+    :global(.q-fac li) {
+      display: grid;
+      grid-template-columns: minmax(7rem, 11rem) 1fr 3rem 4.6rem;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.22rem 0;
+      font-size: 13px;
+    }
+
+    :global(.q-fac-nm i) {
+      margin-left: 0.35rem;
+      font-style: normal;
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-alerts) {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    :global(.q-alerts li) {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+      padding: 0.3rem 0;
+      border-bottom: 1px dashed var(--color-border);
+      font-size: 13px;
+    }
+
+    :global(.q-alerts li:last-child) {
+      border-bottom: none;
+    }
+
+    :global(.q-alerts button) {
+      border: none;
+      background: transparent;
+      color: var(--color-text);
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      text-align: left;
+    }
+
+    :global(.q-alerts button:hover) {
+      color: var(--color-accent);
+    }
+
+    :global(.q-alerts .is-bad span) {
+      color: #1e8449;
+    }
+
+    :global(.q-alerts .is-good span) {
+      color: #c0392b;
+    }
+
+    :global(.q-alerts .is-warn span) {
+      color: #b9770e;
+    }
+
+    :global(.q-est-sum) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin: 0.3rem 0 0.6rem;
+      font-size: 13px;
+    }
+
+    :global(.q-est-sum b) {
+      font-size: 1.1rem;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    :global(.q-est-sum i) {
+      font-style: normal;
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-port-notes p) {
+      margin: 0.35rem 0;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    :global([data-q-port] svg) {
+      display: block;
+      width: 100%;
+      height: auto;
     }
 
     :global(.q-d-grid-6) {

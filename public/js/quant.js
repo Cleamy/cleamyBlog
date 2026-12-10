@@ -553,7 +553,8 @@
     };
   }
 
-  function scoreOf(m) {
+  /* 评分的七个因子：每个因子 0–1，乘权重后加总成 0–100 */
+  function scoreFactors(m) {
     if (!m) return null;
     var mom20 = m.ret20 == null ? 0.5 : c01((m.ret20 + 15) / 30);
     var mom60 = m.ret60 == null ? 0.5 : c01((m.ret60 + 25) / 50);
@@ -562,8 +563,22 @@
     var dd = m.mdd == null ? 0.5 : c01(1 + m.mdd / 40);
     var rsiS = m.rsi14 == null ? 0.5 : c01(1 - Math.abs(m.rsi14 - 55) / 40);
     var volS = m.vr == null ? 0.5 : c01(m.vr / 2);
-    var s = 100 * (0.25 * mom20 + 0.15 * mom60 + 0.2 * trend + 0.15 * risk + 0.1 * dd + 0.1 * rsiS + 0.05 * volS);
-    return Math.round(s);
+    return [
+      { key: 'mom20', name: '近 20 日动量', w: 0.25, v: mom20, raw: m.ret20 == null ? '--' : m.ret20.toFixed(2) + '%' },
+      { key: 'mom60', name: '近 60 日动量', w: 0.15, v: mom60, raw: m.ret60 == null ? '--' : m.ret60.toFixed(2) + '%' },
+      { key: 'trend', name: '均线趋势', w: 0.2, v: trend, raw: trend >= 1 ? '多头' : trend > 0 ? '偏多' : '空头' },
+      { key: 'risk', name: '波动风险', w: 0.15, v: risk, raw: m.vol20 == null ? '--' : m.vol20.toFixed(1) + '%' },
+      { key: 'dd', name: '回撤控制', w: 0.1, v: dd, raw: m.mdd == null ? '--' : m.mdd.toFixed(1) + '%' },
+      { key: 'rsi', name: 'RSI 位置', w: 0.1, v: rsiS, raw: m.rsi14 == null ? '--' : m.rsi14.toFixed(1) },
+      { key: 'vol', name: '量能', w: 0.05, v: volS, raw: m.vr == null ? '--' : m.vr.toFixed(2) },
+    ];
+  }
+  function scoreOf(m) {
+    var f = scoreFactors(m);
+    if (!f) return null;
+    var s = 0;
+    f.forEach(function (x) { s += x.w * x.v; });
+    return Math.round(100 * s);
   }
   function rating(s) {
     if (s == null) return '--';
@@ -1788,6 +1803,9 @@
       return fetchEastmoney(ids).catch(function () { return fetchTencent(ids); });
     },
     computeMetrics: computeMetrics,
+    scoreFactors: scoreFactors,
+    txCode: txCode,
+    detailIdOf: function () { return detailId; },
     retSeriesOf: retSeriesOf,
     corrOf: corrOf,
     corrAligned: corrAligned,
