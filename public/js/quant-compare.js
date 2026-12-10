@@ -178,8 +178,22 @@
     var legend = '<div class="q-cmp-legend">' + series.map(function (s) {
       return '<span><i style="background:' + s.color + '"></i>' + esc(s.name) + '</span>';
     }).join('') + '</div>';
+    /* 悬浮/按住提示：同一日期下每条曲线的归一化值 + 原始值 */
+    var tipSeries = series.map(function (s, si) {
+      var map = {};
+      list[si].pts.forEach(function (p) { map[p.d] = p.v; });
+      var pts = [];
+      keys.forEach(function (k, i) {
+        if (s.norm[i] == null) return;
+        var raw = map[k];
+        pts.push([Number(X(i).toFixed(1)), Number(Y(s.norm[i]).toFixed(1)), k, Number(s.norm[i].toFixed(2)),
+          raw == null ? '' : '原始值 ' + fmt(raw, 4) + '（起点 100）']);
+      });
+      return { name: s.name, color: s.color, dec: 2, pts: pts };
+    });
     return legend +
-      '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="对比曲线">' + grid + lines + ticks + '</svg>' +
+      '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="对比曲线"' +
+      (API.chartAttr ? API.chartAttr(tipSeries, w, h) : '') + '>' + grid + lines + ticks + '</svg>' +
       '<p class="q-note">起点统一归一到 100，虚线是 100；纵轴是相对涨跌，不是绝对价格。</p>';
   }
 

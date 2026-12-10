@@ -283,7 +283,8 @@ const STOCK_BOARDS = [
         </div>
         <p class="q-note mt-3">
           <span data-q-frec-hint>正在加载…</span>
-          点右侧「+」把看中的基金加进上面的观察清单，就能算出它自己的量化评分和波动。
+          点任意一行可以打开这只基金的详情（净值曲线、阶段涨幅、持仓与指数、跟谁走、今日重仓估算）；
+          点右侧「+」把它加进上面的观察清单，就能算出它自己的量化评分和波动。
           榜单只按历史涨幅排序，<strong>涨得最猛的往往也是波动最大的</strong>，不构成买入建议；一般更该关注近 1 年和近 3 年都靠前、而不是只有短期冲高的。
         </p>
       </section>
@@ -428,6 +429,57 @@ const STOCK_BOARDS = [
         </p>
       </section>
 
+      <!-- ——— 模拟与测算 ——— -->
+      <section class="mb-10" data-q-sim-root>
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">模拟与测算</h2>
+          <div class="q-fund-tools">
+            <div class="tool-chips q-chips" role="tablist" aria-label="测算类型">
+              <button type="button" class="tool-chip active" data-q-sim-mode="stock" role="tab" aria-selected="true">股票 / 指数</button>
+              <button type="button" class="tool-chip" data-q-sim-mode="fund" role="tab" aria-selected="false">基金</button>
+            </div>
+          </div>
+        </div>
+        <div class="paper-card p-4 md:p-5 lively-skip">
+          <div class="q-controls">
+            <div class="q-search-wrap">
+              <input type="search" class="tool-input" data-q-sim-search placeholder="搜股票 / 指数名称或代码" autocomplete="off" />
+              <div class="q-suggest" data-q-sim-suggest hidden></div>
+            </div>
+            <label class="q-sim-field">
+              <span>买入日期</span>
+              <input type="date" class="tool-input" data-q-sim-date />
+            </label>
+            <label class="q-sim-field">
+              <span data-q-sim-amount-label>买入金额（元）</span>
+              <input type="number" class="tool-input" data-q-sim-amount min="100" step="100" value="10000" />
+            </label>
+            <div class="tool-chips q-chips" role="group" aria-label="投入方式">
+              <button type="button" class="tool-chip active" data-q-sim-plan="lump">一次性买入</button>
+              <button type="button" class="tool-chip" data-q-sim-plan="dca">每月定投</button>
+            </div>
+            <button type="button" class="tool-btn" data-q-sim-run>重新测算</button>
+            <button type="button" class="tool-btn" data-q-sim-first>用自选第一只</button>
+          </div>
+          <div class="q-cmp-selected mt-2" data-q-sim-target></div>
+          <div class="mt-3" data-q-sim-result></div>
+        </div>
+        <div class="paper-card p-4 md:p-5 lively-skip mt-3">
+          <div class="q-head">
+            <h3 class="q-fd-h">性价比榜（自选股 + 基金清单）</h3>
+            <button type="button" class="tool-btn" data-q-sim-rank-btn>算一遍</button>
+          </div>
+          <div data-q-sim-rank>
+            <div class="q-na">点「算一遍」，把自选股和基金清单按历史波动统一打一次分。</div>
+          </div>
+        </div>
+        <p class="q-note mt-3">
+          模拟的是「哪天买入、买多少、拿到现在能变成多少钱」，用的是真实历史收盘价（基金用累计净值），
+          没有算手续费、印花税和申赎费。下面的未来区间是把历史日涨跌幅打乱重排推演出来的，
+          只说明按过去的波动大概会落在哪个范围，<strong>不是预测，更不构成任何投资建议</strong>。
+        </p>
+      </section>
+
       <section>
         <div class="q-head">
           <h2 class="font-hand text-2xl text-accent">财经快讯</h2>
@@ -479,8 +531,10 @@ const STOCK_BOARDS = [
           <span class="q-legend"><i class="q-lg-ma5"></i>MA5 <i class="q-lg-ma20"></i>MA20 <i class="q-lg-up"></i>涨 <i class="q-lg-dn"></i>跌</span>
         </div>
         <div class="q-d-grid" data-q-d-grid></div>
-        <h4 class="q-fd-h mt-4">今日分时</h4>
+        <h4 class="q-fd-h mt-4">分时（可切换前几个交易日）</h4>
         <div data-q-d-intraday></div>
+        <h4 class="q-fd-h mt-4">每日涨跌</h4>
+        <div data-q-d-daily></div>
         <h4 class="q-fd-h mt-4">技术信号</h4>
         <div data-q-d-signals></div>
         <h4 class="q-fd-h mt-4">评分拆解</h4>
@@ -533,7 +587,6 @@ const STOCK_BOARDS = [
           <button type="button" class={'tool-chip' + (r[0] === '1y' ? ' active' : '')} data-q-fd-range={r[0]}>{r[1]}</button>
         ))}
       </div>
-      <div class="q-fd-tip" data-q-fd-tip hidden></div>
       <div class="q-d-grid q-d-grid-6" data-q-fd-sum></div>
       <div class="tool-chips q-chips" role="group" aria-label="详情视图">
         <button type="button" class="tool-chip active" data-q-fd-tab="chart" role="tab" aria-selected="true">净值曲线</button>
@@ -555,6 +608,8 @@ const STOCK_BOARDS = [
   <script src={`${base}/js/quant-compare.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-theme.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-extra.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-sim.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-tip.js?v=${assetVer}`} defer></script>
 
   <style>
     .q-controls {
@@ -1110,13 +1165,6 @@ const STOCK_BOARDS = [
     :global(.q-fd-evt) td:first-child,
     :global(.q-fd-pt) td:first-child,
     :global(.q-fd-nt) td:first-child {
-      color: var(--color-text-secondary);
-    }
-
-    :global(.q-fd-tip) {
-      margin-bottom: 0.6rem;
-      font-size: 12px;
-      font-family: "JetBrains Mono", monospace;
       color: var(--color-text-secondary);
     }
 
@@ -1834,6 +1882,134 @@ const STOCK_BOARDS = [
 
     :global(.q-frame-loading[hidden]) {
       display: none;
+    }
+
+    /* ——— 图表悬浮 / 按住提示 ——— */
+    :global(svg[data-qpts]) {
+      cursor: crosshair;
+      /* 横向拖动看数值，纵向照常滚页面 */
+      touch-action: pan-y;
+    }
+
+    :global(.q-tip) {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      max-width: 17rem;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: var(--color-bg, #fff);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--color-text);
+    }
+
+    :global(.q-tip[hidden]) {
+      display: none;
+    }
+
+    :global(.q-tip-h) {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--color-text-secondary);
+      margin-bottom: 0.15rem;
+    }
+
+    :global(.q-tip-row) {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    :global(.q-tip-row i) {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+
+    :global(.q-tip-row span) {
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-tip-row b) {
+      margin-left: auto;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    :global(.q-tip-x) {
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    /* ——— 模拟与测算 ——— */
+    :global(.q-sim-field) {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-sim-field input) {
+      width: 9.5rem;
+    }
+
+    :global(.q-sim-sum) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-sim-sum b) {
+      color: var(--color-text);
+    }
+
+    :global(.q-sim-tag) {
+      padding: 0.1rem 0.45rem;
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      font-size: 11px;
+    }
+
+    :global(.q-fore) {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      gap: 0.6rem;
+    }
+
+    :global(.q-fore-card) {
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+    }
+
+    :global(.q-fore-card h5) {
+      margin: 0 0 0.35rem;
+      font-size: 13px;
+    }
+
+    :global([data-q-sim-rank] tr[data-q-sim-pick]) {
+      cursor: pointer;
+    }
+
+    :global([data-q-sim-rank] tr[data-q-sim-pick]:hover) {
+      background: rgba(0, 0, 0, 0.03);
+    }
+
+    /* ——— 榜单整行可点开详情 ——— */
+    :global([data-q-frecs] tr[data-frec-add]),
+    :global([data-q-srecs] tr[data-srec-code]) {
+      cursor: pointer;
+    }
+
+    :global([data-q-frecs] tr[data-frec-add]:hover),
+    :global([data-q-srecs] tr[data-srec-code]:hover) {
+      background: rgba(0, 0, 0, 0.03);
     }
 
     @media (max-width: 640px) {

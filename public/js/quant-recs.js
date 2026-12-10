@@ -202,14 +202,19 @@
         (i === 0 ? 'text-anchor="start"' : i === pts.length - 1 ? 'text-anchor="end"' : 'text-anchor="middle"') +
         '>' + esc(pts[i].d.slice(2)) + '</text>';
     }).join('');
-    /* 悬停辅助线 */
-    var hover = '<line id="' + id + '-hl" y1="' + padT + '" y2="' + (padT + ih) +
-      '" stroke="' + col + '" stroke-width="1" stroke-dasharray="2 2" opacity="0" pointer-events="none"/>' +
-      '<circle id="' + id + '-dot" r="3.2" fill="' + col + '" opacity="0" pointer-events="none"/>';
-    var hit = '<rect x="' + padL + '" y="' + padT + '" width="' + iw + '" height="' + ih +
-      '" fill="transparent" data-navhit="' + id + '"/>';
+    /* 悬浮/按住提示用：每个点带上当日涨跌 */
+    var tipSeries = [{
+      name: '净值', color: col, dec: 4,
+      pts: pts.map(function (p, i) {
+        var pv = i > 0 ? pts[i - 1].v : null;
+        var chg = pv ? (p.v / pv - 1) * 100 : null;
+        return [Number(X(i).toFixed(1)), Number(Y(p.v).toFixed(1)), p.d, Number(p.v.toFixed(4)),
+          chg == null ? '' : '较上一日 ' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%'];
+      }),
+    }];
     return '<svg class="q-navchart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="xMidYMid meet" ' +
-      'role="img" aria-label="净值走势图" data-navsvg="' + id + '" data-navseries="' + id + '">' +
+      'role="img" aria-label="净值走势图"' +
+      (API.chartAttr ? API.chartAttr(tipSeries, w, h) : '') + '>' +
       '<defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1">' +
       '<stop offset="0%" stop-color="' + col + '" stop-opacity="0.28"/>' +
       '<stop offset="100%" stop-color="' + col + '" stop-opacity="0"/>' +
@@ -217,7 +222,7 @@
       grid +
       '<path d="' + area + '" fill="url(#' + id + 'g)"/>' +
       '<polyline fill="none" stroke="' + col + '" stroke-width="1.7" stroke-linejoin="round" points="' + line.join(' ') + '"/>' +
-      ma + hover + ticks + hit +
+      ma + ticks +
       '</svg>';
   }
 
@@ -613,39 +618,6 @@
     fdState.code = null;
     document.body.style.overflow = '';
   }
-  /* 图上悬停：显示当天净值 */
-  function bindNavHover() {
-    var body = $('[data-q-fd-body]');
-    if (!body) return;
-    body.addEventListener('mousemove', function (e) {
-      var hit = e.target.closest('[data-navhit]');
-      if (!hit) return;
-      var svg = hit.closest('svg');
-      var id = hit.getAttribute('data-navhit');
-      var full = pzCache[fdState.code];
-      if (!full) return;
-      var pts = sliceNav(full.nav, fdState.range);
-      if (!pts.length) return;
-      var r = svg.getBoundingClientRect();
-      var ratio = (e.clientX - r.left) / r.width;
-      var vb = svg.getAttribute('viewBox').split(' ');
-      var vx = ratio * Number(vb[2]);
-      var i = Math.max(0, Math.min(pts.length - 1, Math.round((vx - 6) / ((Number(vb[2]) - 64) / (pts.length - 1 || 1)))));
-      var p = pts[i];
-      var nn = i > 0 ? (p.v / pts[i - 1].v - 1) * 100 : null;
-      var tip = $('[data-q-fd-tip]');
-      if (tip) {
-        tip.hidden = false;
-        tip.innerHTML = '<strong>' + esc(p.d) + '</strong>　净值 ' + fmt(p.v, 4) +
-          (nn == null ? '' : '　<span class="' + cls(nn) + '">' + sign(nn) + '%</span>');
-      }
-    });
-    body.addEventListener('mouseleave', function () {
-      var tip = $('[data-q-fd-tip]');
-      if (tip) tip.hidden = true;
-    });
-  }
-
   /* 让基金行的「详情」按钮打开新弹窗（quant.js 的 click 先跑，它只认 [data-q-detail]） */
   function bindFundRowOpen() {
     var box = $('[data-q-funds]');
@@ -947,12 +919,16 @@
     var sr = $('[data-q-srec-refresh]');
     if (sr) sr.addEventListener('click', function () { loadStockRecs(true); });
 
-    /* 基金：加入观察清单 */
+    /* 基金：加入观察清单 + 点整行看详情 */
     var fbox = $('[data-q-frecs]');
     if (fbox) {
       fbox.addEventListener('click', function (e) {
         var b = e.target.closest('[data-frec-add-btn]');
-        if (!b) return;
+        if (!b) {
+          var row = e.target.closest('tr[data-frec-add]');
+          if (row) openFundDetail(row.dataset.frecAdd);
+          return;
+        }
         e.stopPropagation();
         var tr = b.closest('tr');
         var code = b.dataset.frecAddBtn;
@@ -1425,7 +1401,6 @@
    * 启动
    * ============================================================ */
   function boot() {
-    bindNavHover();
     bindFundRowOpen();
     bindRecs();
     bindNewsEnhanced();

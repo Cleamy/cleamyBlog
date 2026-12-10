@@ -90,7 +90,16 @@
       return '<text x="' + X(i).toFixed(1) + '" y="' + (h - 5) + '" class="q-ax" ' +
         (i === 0 ? 'text-anchor="start"' : i === bars.length - 1 ? 'text-anchor="end"' : 'text-anchor="middle"') + '>' + esc(bars[i].d) + '</text>';
     }).join('');
-    return '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="主题等权指数">' + grid +
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="主题等权指数"' +
+      (API.chartAttr ? API.chartAttr([{
+        name: '主题指数', color: up ? '#c0392b' : '#1e8449', dec: 2,
+        pts: bars.map(function (b, i) {
+          var pv = i > 0 ? bars[i - 1].c : null;
+          var chg = pv ? (b.c / pv - 1) * 100 : null;
+          return [Number(X(i).toFixed(1)), Number(Y(b.c).toFixed(1)), b.d, Number(b.c.toFixed(2)),
+            chg == null ? '' : '当日 ' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%'];
+        }),
+      }], w, h) : '') + '>' + grid +
       '<polyline fill="none" stroke="' + (up ? '#c0392b' : '#1e8449') + '" stroke-width="1.8" points="' + pts + '"/>' + ticks + '</svg>';
   }
 

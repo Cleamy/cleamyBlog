@@ -612,6 +612,13 @@
   }
 
   /* K 线图：蜡烛 + MA5/MA20 + 成交量 */
+  /* 给 svg 挂一份坐标数据，quant-tip.js 用它做悬浮/按住提示 */
+  function chartAttr(series, w, h) {
+    try {
+      return ' data-qpts="' + esc(JSON.stringify({ w: w, h: h, series: series })) + '"';
+    } catch (e) { return ''; }
+  }
+
   function klineChart(bars, w, h) {
     if (!bars || bars.length < 2) return '<div class="q-na">暂无 K 线数据</div>';
     var padL = 4;
@@ -654,7 +661,16 @@
       '<text x="' + (w - padR + 4) + '" y="' + priceH + '" class="q-ax">' + lo.toFixed(2) + '</text>' +
       '<text x="' + padL + '" y="' + (h - 2) + '" class="q-ax">' + esc(bars[0].d) + '</text>' +
       '<text x="' + (w - padR) + '" y="' + (h - 2) + '" class="q-ax" text-anchor="end">' + esc(bars[n - 1].d) + '</text>';
-    return '<svg class="q-kline" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="K 线图">' +
+    var tipSeries = [{
+      name: '收盘',
+      color: '#c0392b',
+      pts: bars.map(function (b, i) {
+        var x = padL + step * i + step / 2;
+        return [Number(x.toFixed(1)), Number(y(b.c).toFixed(1)), b.d, Number(b.c.toFixed(3)),
+          '开 ' + fmt(b.o) + ' 高 ' + fmt(b.h) + ' 低 ' + fmt(b.l) + ' 量 ' + amount(b.v)];
+      }),
+    }];
+    return '<svg class="q-kline" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="K 线图"' + chartAttr(tipSeries, w, h) + '>' +
       '<line x1="0" x2="' + w + '" y1="' + volTop + '" y2="' + volTop + '" stroke="currentColor" opacity="0.15"/>' +
       body + maLine(5) + maLine(20) + axis + '</svg>';
   }
@@ -1479,6 +1495,7 @@
     return '基本无关';
   }
   var detailCorrTried = {};
+  var detailLazyTried = {};
   function renderDetailCorr() {
     var box = $('[data-q-d-corr]');
     if (!box || !detailId) return;
@@ -1552,6 +1569,26 @@
     document.body.style.overflow = 'hidden';
     var dlg = $('.q-modal-dialog', modal);
     if (dlg) dlg.focus();
+    /* 从推荐榜点进来的标的不在自选里：现拉日线和行情，再重画一遍。
+       每个标的只补拉一次，接口没数据就停在空态，不反复重画。 */
+    var keep = id;
+    var tried = detailLazyTried[id] || (detailLazyTried[id] = {});
+    if (!tried.hist && !(hist[id] || []).length) {
+      tried.hist = 1;
+      loadHist(id).then(function () { if (detailId === keep) openDetail(keep); });
+    }
+    if (!tried.quote && !quoteOf(id)) {
+      tried.quote = 1;
+      fetchEastmoney([id]).catch(function () { return fetchTencent([id]); }).then(function (rows) {
+        if (!rows || !rows.length) return;
+        rows.forEach(function (r) {
+          rememberName(r.f13 + '.' + r.f12, r.f14);
+          var i = quoteRows.findIndex(function (x) { return x.f13 + '.' + x.f12 === r.f13 + '.' + r.f12; });
+          if (i >= 0) quoteRows[i] = r; else quoteRows.push(r);
+        });
+        if (detailId === keep) openDetail(keep);
+      }).catch(function () {});
+    }
   }
   function closeDetail() {
     var modal = $('[data-q-detail-modal]');
@@ -1803,6 +1840,7 @@
       return fetchEastmoney(ids).catch(function () { return fetchTencent(ids); });
     },
     computeMetrics: computeMetrics,
+    chartAttr: chartAttr,
     scoreFactors: scoreFactors,
     txCode: txCode,
     detailIdOf: function () { return detailId; },
