@@ -362,6 +362,9 @@
           if (fdState.code === code && fdState.tab === 'hold') renderFundDetail();
         });
       }
+    } else if (fdState.tab === 'corr') {
+      if (!holdCache[code]) fetchFundHold(code).then(function () { if (fdState.code === code && fdState.tab === 'corr') renderFundDetail(); });
+      body.innerHTML = corrView(code);
     } else if (!nav) {
       body.innerHTML = '<div class="q-na">正在加载全部历史净值…如果一直空白，说明天天基金净值脚本暂时不可用。</div>';
     } else if (fdState.tab === 'chart') {
@@ -451,6 +454,71 @@
       return holdCache[code];
     });
     return holdPending[code];
+  }
+
+  /* ——— 基金跟谁走：净值日收益 vs 指数 / 重仓股 的相关系数 ——— */
+  var corrCache = {};
+  function fundRetMap(nav) {
+    var m = {};
+    if (!nav || nav.length < 20) return m;
+    var K = nav[0].ac != null ? 'ac' : 'v';
+    for (var i = 1; i < nav.length; i++) {
+      if (nav[i][K] > 0 && nav[i - 1][K] > 0) m[nav[i].d] = Math.log(nav[i][K] / nav[i - 1][K]);
+    }
+    return m;
+  }
+  function holdId(code) {
+    var c = String(code || '');
+    if (!/^\d{6}$/.test(c)) return '';
+    if (c[0] === '6') return '1.' + c;
+    if (c[0] === '0' || c[0] === '3') return '0.' + c;
+    return '';
+  }
+  function corrView(code) {
+    var full = pzCache[code];
+    if (!full || !full.nav) return '<div class="q-na">正在加载历史净值…</div>';
+    /* 持仓还没到就先等一等，否则会把“没有重仓股日线”误缓存下来 */
+    if (!holdCache[code]) return '<div class="q-na">正在加载持仓数据…</div>';
+    var mine = fundRetMap(full.nav);
+    var c = corrCache[code];
+    if (!c) {
+      c = corrCache[code] = { idx: null, stocks: null, loading: true };
+      var idxIds = API.benchIds ? API.benchIds() : [];
+      var hold = holdCache[code];
+      var stockList = hold && hold.stocks ? hold.stocks.slice(0, 10) : [];
+      Promise.all(idxIds.map(function (id) {
+        return API.fetchHist(id).then(function (bars) {
+          return { name: API.benchName(id), v: API.corrAligned(mine, API.retSeriesOf(bars)) };
+        }).catch(function () { return null; });
+      })).then(function (rows) {
+        c.idx = rows.filter(function (r) { return r && r.v != null; })
+          .sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
+        c.loading = false;
+        if (fdState.code === code && fdState.tab === 'corr') renderFundDetail();
+      });
+      Promise.all(stockList.map(function (st) {
+        var id = holdId(st.GPDM);
+        if (!id) return Promise.resolve(null);
+        return API.fetchHist(id).then(function (bars) {
+          if (!bars || bars.length < 30) return null;
+          return { name: (st.GPJC || id.split('.')[1]) + '（' + (st.JZBL != null ? Number(st.JZBL).toFixed(2) + '%' : '--') + '）', v: API.corrAligned(mine, API.retSeriesOf(bars)) };
+        }).catch(function () { return null; });
+      })).then(function (rows) {
+        c.stocks = rows.filter(function (r) { return r && r.v != null; })
+          .sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
+        if (fdState.code === code && fdState.tab === 'corr') renderFundDetail();
+      });
+      return '<div class="q-na">正在计算与指数、重仓股的相关性…（第一次要拉几十条日线，会慢一点）</div>';
+    }
+    var html = '<h4 class="q-fd-h">跟哪些指数走</h4>' +
+      (c.idx ? API.corrBarsHtml(c.idx) : '<div class="q-na">指数日线加载中…</div>') +
+      '<h4 class="q-fd-h">跟哪些重仓股走</h4>' +
+      (c.stocks
+        ? (c.stocks.length ? API.corrBarsHtml(c.stocks) : '<div class="q-na">这只基金没有可用的 A 股重仓股日线（港股/美股持仓或货币、债券型基金）。</div>')
+        : '<div class="q-na">重仓股日线加载中…</div>') +
+      '<p class="q-note">相关系数按先后顺序对齐最近约两年的日收益计算（基金净值公布日比交易日晚一天，所以按顺序而不是按日期匹配），越接近 1 说明涨跌越同步，越接近 0 说明各走各的，负数说明反向。' +
+      '它只描述历史统计关系，<strong>不代表因果，也不构成任何投资建议</strong>。</p>';
+    return html;
   }
 
   function holdingsView(code) {
@@ -631,73 +699,81 @@
   }
   function recsCacheSet(ns, k, list) { storeSet(rankKey(ns, k), { t: Date.now(), list: list }); }
 
-  /* ——— 基金排行：rankhandler 支持 1 周 / 1 月 / 3 月 / 6 月 / 1 年 / 今年来 ——— */
+  /* ——— 基金排行：天天基金手机端排行接口（带 CORS，浏览器可直接 fetch） ——— */
   var FUND_RANK_TYPES = [
-    ['all', '全部'], ['gp', '股票型'], ['hh', '混合型'], ['zq', '债券型'], ['zs', '指数型'], ['qdii', 'QDII'],
+    ['all', '全部', 0], ['gp', '股票型', 25], ['hh', '混合型', 27], ['zq', '债券型', 31], ['zs', '指数型', 3], ['qdii', 'QDII', 6],
   ];
   var FUND_RANK_SORTS = [
-    ['1nzf', '近 1 年'], ['6yzf', '近 6 月'], ['3yzf', '近 3 月'], ['1yzf', '近 1 月'], ['1zzf', '近 1 周'], ['jnzf', '今年来'],
+    ['SYL_1N', '近 1 年'], ['SYL_6Y', '近 6 月'], ['SYL_3Y', '近 3 月'], ['SYL_Y', '近 1 月'], ['SYL_Z', '近 1 周'], ['SYL_JN', '今年来'],
   ];
-  /* rankData 字段：0代码 1名称 3日期 4单位净值 5累计净值 6日增长 7近1周 8近1月 9近3月 10近6月 11今年来 12近1年 13近2年 14近3年 15成立日 17近1年% 20手续费 */
-  function parseRankText(text) {
-    var m = /datas\s*:\s*\[([\s\S]*?)\]\s*[,}]/.exec(text || '');
-    if (!m) return [];
-    var items = m[1].split('","').map(function (s) { return s.replace(/^"|"$/g, ''); });
-    return items.map(function (line) {
-      var c = line.split(',');
-      if (c.length < 16 || !/^\d{6}$/.test(c[0])) return null;
-      var f = function (i) { var v = parseFloat(c[i]); return isFinite(v) ? v : null; };
-      return {
-        code: c[0], name: c[1], typeLabel: c[2] || '', date: c[3] || '', nav: f(4), navAcc: f(5),
-        r1w: f(7), r1m: f(8), r3m: f(9), r6m: f(10), ytd: f(11), r1y: f(12), r2y: f(13), r3y: f(14),
-        since: c[15] || '', rank1y: f(18), fee: c[20] || '',
-      };
-    }).filter(Boolean);
+  var FUND_TYPE_NAME = {
+    '001': '股票型', '002': '混合型', '003': '债券型', '004': '保本型', '005': '货币型',
+    '006': 'QDII', '007': 'QDII', '008': '定开债券', '201': '指数型',
+  };
+  function fundTypeName(r) {
+    return FUND_TYPE_NAME[r && r.fundType] || '';
   }
   function fetchFundRank(ft, sc) {
-    var url = 'https://fund.eastmoney.com/data/rankhandler.aspx?op=ph&dt=kf&ft=' + ft +
-      '&rs=&gs=0&sc=' + sc + '&st=desc&sd=' + dateShift(-365) + '&ed=' + todayStr() +
-      '&qdii=&tabSubtype=,,,,,&pi=1&pn=60&dx=1';
-    return jsonp(url, 'callback', 20000).then(parseRankText).catch(function () { return []; });
-  }
-
-  /* ——— 股票排行：push2 clist，支持按涨跌幅 / 市盈率 / 市值 / 换手 / 量比排序 ——— */
-  var STOCK_RANK_SORTS = [
-    ['f3', '涨幅榜', 'f3'], ['f20', '市值榜', 'f20'], ['f9', '低市盈率', 'f9'],
-    ['f8', '换手率', 'f8'], ['f10', '量比', 'f10'], ['f6', '成交额', 'f6'],
-  ];
-  var STOCK_BOARDS = [
-    ['all', '全 A 股', 'm:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048'],
-    ['main', '沪深主板', 'm:0+t:6,m:1+t:2'],
-    ['gem', '创业板', 'm:0+t:80'],
-    ['star', '科创板', 'm:1+t:23'],
-  ];
-  function fetchStockRank(fs, fid) {
-    /* fid=f9 时升序（低市盈率优先），其余降序 */
-    var po = fid === 'f9' ? 0 : 1;
-    var url = 'https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=60&po=' + po + '&np=1&fltt=2&invt=2&fid=' + fid +
-      '&fs=' + encodeURIComponent(fs) +
-      '&fields=f12,f13,f14,f2,f3,f4,f5,f6,f8,f9,f10,f20,f23,f24,f25,f22';
-    return jsonp(url, 'cb', 20000).then(function (r) {
-      var d = (r && r.data) || {};
-      return (d.diff || []).map(function (it) {
+    var t = FUND_RANK_TYPES.filter(function (x) { return x[0] === ft; })[0] || FUND_RANK_TYPES[0];
+    var url = 'https://fundmobapi.eastmoney.com/FundMNewApi/FundMNRank?FundType=' + t[2] +
+      '&SortColumn=' + sc + '&Sort=desc&pageIndex=1&pageSize=60&deviceid=Wap&plat=Wap&product=EFund&version=6.2.5';
+    return fetch(url).then(function (r) { return r.json(); }).then(function (res) {
+      var list = (res && res.Datas) || [];
+      return list.map(function (d) {
         var n = function (v) { var x = parseFloat(v); return isFinite(x) ? x : null; };
         return {
-          code: it.f13 + '.' + it.f12,
-          symbol: it.f12,
-          name: it.f14,
-          price: n(it.f2), chg: n(it.f3), chgAmt: n(it.f4),
-          vol: n(it.f5), amount: n(it.f6), turnover: n(it.f8),
-          pe: n(it.f9), volRatio: n(it.f10), mcap: n(it.f20), pb: n(it.f23),
-          chg60: n(it.f24), chgYtd: n(it.f25), amp: n(it.f22),
+          code: d.FCODE, name: d.SHORTNAME, fundType: d.FUNDTYPE, date: d.FSRQ || '',
+          nav: n(d.DWJZ), chg: n(d.RZDF),
+          r1w: n(d.SYL_Z), r1m: n(d.SYL_Y), r3m: n(d.SYL_3Y), r6m: n(d.SYL_6Y),
+          ytd: n(d.SYL_JN), r1y: n(d.SYL_1N), r2y: n(d.SYL_2N), r3y: n(d.SYL_3N),
+          scale: n(d.ENDNAV),
         };
-      }).filter(function (x) { return x.price != null; });
+      }).filter(function (x) { return x.code && x.nav != null; });
+    }).catch(function () { return []; });
+  }
+
+  /* ——— 股票排行：新浪行情中心（带 CORS，GBK 需解码） ——— */
+  var STOCK_RANK_SORTS = [
+    ['changepercent', '涨幅榜', 0], ['changepercent_asc', '跌幅榜', 1], ['marketcap', '市值榜', 0],
+    ['per_asc', '低市盈率', 1], ['turnoverratio', '换手率', 0], ['amount', '成交额', 0],
+  ];
+  var STOCK_BOARDS = [
+    ['all', '全 A 股', 'hs_a'], ['main', '沪深主板', 'sh_a'], ['sz', '深市', 'sz_a'],
+    ['gem', '创业板', 'cyb'], ['star', '科创板', 'kcb'],
+  ];
+  function decodeGbk(buf) {
+    try { return new TextDecoder('gbk').decode(buf); } catch (e) { return new TextDecoder('utf-8').decode(buf); }
+  }
+  function sinaId(sym) {
+    if (!sym || sym.indexOf('bj') === 0) return '';
+    var m = sym.slice(0, 2);
+    var code = sym.slice(2);
+    if (m === 'sh') return '1.' + code;
+    if (m === 'sz') return '0.' + code;
+    return '';
+  }
+  function fetchStockRank(node, sortKey) {
+    var meta = STOCK_RANK_SORTS.filter(function (x) { return x[0] === sortKey; })[0] || STOCK_RANK_SORTS[0];
+    var field = meta[0].replace(/_asc$/, '');
+    var url = 'https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData' +
+      '?page=1&num=60&sort=' + field + '&asc=' + meta[2] + '&node=' + node + '&symbol=&_s_r_a=init';
+    return fetch(url).then(function (r) { return r.arrayBuffer(); }).then(decodeGbk).then(function (txt) {
+      var list = JSON.parse(txt) || [];
+      return list.map(function (it) {
+        var n = function (v) { var x = parseFloat(v); return isFinite(x) ? x : null; };
+        return {
+          code: sinaId(it.symbol), symbol: it.code, name: it.name,
+          price: n(it.trade), chg: n(it.changepercent), chgAmt: n(it.pricechange),
+          vol: n(it.volume), amount: n(it.amount), turnover: n(it.turnoverratio),
+          pe: n(it.per), pb: n(it.pb), mcap: n(it.mktcap) == null ? null : n(it.mktcap) * 1e4,
+        };
+      }).filter(function (x) { return x.code && x.price != null; });
     }).catch(function () { return []; });
   }
 
   var recsState = {
-    fund: { type: 'gp', sort: '1nzf', list: [], loading: false, err: '', stock: false },
-    stock: { board: 'all', sort: 'f3', list: [], loading: false, err: '' },
+    fund: { type: 'gp', sort: 'SYL_1N', list: [], loading: false, err: '', stock: false },
+    stock: { board: 'all', sort: 'changepercent', list: [], loading: false, err: '' },
   };
 
   function big(v) {
@@ -739,7 +815,7 @@
       return '<tr data-frec-add="' + esc(r.code) + '" data-frec-meta="' + esc(JSON.stringify({ name: r.name, type: fundTypeName(r) })) + '">' +
         '<td class="q-num">' + (i + 1) + '</td>' +
         '<td class="q-code">' + esc(r.code) + '</td>' +
-        '<td>' + esc(r.name) + '</td>' +
+        '<td>' + esc(r.name) + (fundTypeName(r) ? '<span class="q-type">' + esc(fundTypeName(r)) + '</span>' : '') + '</td>' +
         '<td class="q-num">' + fmt(r.nav, 4) + '</td>' +
 
         '<td class="q-num ' + cls(r.r1w) + '">' + pct(r.r1w) + '</td>' +
@@ -789,7 +865,7 @@
       : st.err ? st.err
       : (board ? board[1] : '') + ' · 按' + (meta ? meta[1] : '') + '，共 ' + st.list.length + ' 只（取前 60）';
     if (!st.list.length) {
-      box.innerHTML = '<tr><td colspan="11" class="q-empty">' + (st.loading ? '加载中…' : '排行接口暂时不可用，点“刷新榜单”重试。') + '</td></tr>';
+      box.innerHTML = '<tr><td colspan="12" class="q-empty">' + (st.loading ? '加载中…' : '排行接口暂时不可用，点“刷新榜单”重试。') + '</td></tr>';
       return;
     }
     box.innerHTML = st.list.slice(0, 60).map(function (r, i) {
@@ -799,12 +875,13 @@
         '<td class="q-code">' + esc(r.symbol) + '</td>' +
         '<td>' + esc(r.name) + '</td>' +
         '<td class="q-num">' + fmt(r.price, 2) + '</td>' +
-        '<td class="q-num ' + cls(r.chg) + '">' + sign(r.chg) + '　' + sign(r.chgAmt, 2) + '</td>' +
-        '<td class="q-num ' + cls(r.chg60) + '">' + pct(r.chg60) + '</td>' +
-        '<td class="q-num ' + cls(r.chgYtd) + '">' + pct(r.chgYtd) + '</td>' +
+        '<td class="q-num ' + cls(r.chg) + '">' + sign(r.chg) + '%</td>' +
+        '<td class="q-num ' + cls(r.chgAmt) + '">' + sign(r.chgAmt, 2) + '</td>' +
         '<td class="q-num">' + (r.pe == null || r.pe <= 0 ? '亏损' : r.pe.toFixed(1)) + '</td>' +
+        '<td class="q-num">' + (r.pb == null || r.pb <= 0 ? '--' : r.pb.toFixed(2)) + '</td>' +
         '<td class="q-num">' + big(r.mcap) + '</td>' +
         '<td class="q-num">' + (r.turnover == null ? '--' : r.turnover.toFixed(2) + '%') + '</td>' +
+        '<td class="q-num">' + big(r.amount) + '</td>' +
         '<td><button type="button" class="q-add ' + (watched ? 'is-in' : '') + '" data-srec-add="' + esc(r.code) + '" ' +
         'data-srec-name="' + esc(r.name) + '" title="' + (watched ? '已在自选' : '加入自选股') + '">' + (watched ? '✓' : '+') + '</button></td>' +
         '</tr>';

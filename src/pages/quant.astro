@@ -12,13 +12,14 @@ const FUND_RANK_TYPES = [
   ['all', '全部'], ['gp', '股票型'], ['hh', '混合型'], ['zq', '债券型'], ['zs', '指数型'], ['qdii', 'QDII'],
 ];
 const FUND_RANK_SORTS = [
-  ['1nzf', '近 1 年'], ['6yzf', '近 6 月'], ['3yzf', '近 3 月'], ['1yzf', '近 1 月'], ['1zzf', '近 1 周'], ['jnzf', '今年来'],
+  ['SYL_1N', '近 1 年'], ['SYL_6Y', '近 6 月'], ['SYL_3Y', '近 3 月'], ['SYL_Y', '近 1 月'], ['SYL_Z', '近 1 周'], ['SYL_JN', '今年来'],
 ];
 const STOCK_RANK_SORTS = [
-  ['f3', '涨幅榜'], ['f20', '市值榜'], ['f9', '低市盈率'], ['f8', '换手率'], ['f10', '量比'], ['f6', '成交额'],
+  ['changepercent', '涨幅榜'], ['changepercent_asc', '跌幅榜'], ['marketcap', '市值榜'],
+  ['per_asc', '低市盈率'], ['turnoverratio', '换手率'], ['amount', '成交额'],
 ];
 const STOCK_BOARDS = [
-  ['all', '全 A 股'], ['main', '沪深主板'], ['gem', '创业板'], ['star', '科创板'],
+  ['all', '全 A 股'], ['main', '沪市'], ['sz', '深市'], ['gem', '创业板'], ['star', '科创板'],
 ];
 ---
 
@@ -312,13 +313,12 @@ const STOCK_BOARDS = [
           <table class="q-table q-rank">
             <thead>
               <tr>
-                <th>#</th><th>代码</th><th>名称</th><th>现价</th><th>今日涨跌</th>
-                <th class="q-hide-sm">近 60 日</th><th class="q-hide-sm">今年来</th>
-                <th>市盈率</th><th>总市值</th><th class="q-hide-sm">换手</th><th></th>
+                <th>#</th><th>代码</th><th>名称</th><th>现价</th><th>涨跌幅</th><th>涨跌额</th>
+                <th>市盈率</th><th class="q-hide-sm">市净率</th><th>总市值</th><th class="q-hide-sm">换手</th><th class="q-hide-sm">成交额</th><th></th>
               </tr>
             </thead>
             <tbody data-q-srecs>
-              <tr><td colspan="11" class="q-empty">正在拉取全市场行情排行…</td></tr>
+              <tr><td colspan="12" class="q-empty">正在拉取全市场行情排行…</td></tr>
             </tbody>
           </table>
         </div>
@@ -327,6 +327,31 @@ const STOCK_BOARDS = [
           点「+」加入上面的自选股，点任意一行看它的 K 线和量化指标。
           涨幅榜追的是情绪，市值榜看的是龙头，低市盈率筛的是估值，换手和量比量的是热度——<strong>几种逻辑别混着用</strong>。
           亏损股市盈率为空，ST 与次新股波动异常，榜单已尽量剔除停牌，但<strong>这不构成任何买卖信号</strong>。
+        </p>
+      </section>
+
+      <!-- ——— 主题 / 板块量化 ——— -->
+      <section class="mb-10" data-q-theme-root>
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">主题量化</h2>
+        </div>
+        <div class="q-themes" data-q-themes></div>
+        <div class="paper-card p-4 md:p-5 lively-skip mt-3" data-q-theme-detail></div>
+        <div class="paper-card p-4 md:p-5 lively-skip mt-3 q-theme-create">
+          <h3 class="q-fd-h">自己建一个主题</h3>
+          <div class="q-controls">
+            <input type="text" class="tool-input" data-q-theme-name placeholder="主题名，比如：我的持仓" />
+            <div class="q-search-wrap">
+              <input type="search" class="tool-input" data-q-theme-search placeholder="搜股票加进来" autocomplete="off" />
+              <div class="q-suggest" data-q-theme-suggest hidden></div>
+            </div>
+            <button type="button" class="tool-btn" data-q-theme-save>保存主题</button>
+          </div>
+          <div class="q-cmp-selected mt-2" data-q-theme-picked></div>
+        </div>
+        <p class="q-note mt-3">
+          主题指数按成分股日收益等权连乘，起点 100，用来看这一类股票整体是热还是冷。
+          预设主题的成分股只是公开市场里的代表公司，<strong>不代表推荐买入</strong>；自定义主题存在浏览器本地。
         </p>
       </section>
 
@@ -351,7 +376,12 @@ const STOCK_BOARDS = [
           <button type="button" class="tool-chip" data-q-cmp-range="365">近 1 年</button>
           <button type="button" class="tool-chip" data-q-cmp-range="730">近 2 年</button>
         </div>
-        <div class="tool-chips q-chips mb-3" data-q-cmp-picks role="group" aria-label="选择对比标的"></div>
+        <div class="q-cmp-search q-search-wrap mb-3">
+          <input type="search" class="tool-input" data-q-cmp-search placeholder="搜名称或代码加进来（股票、指数、基金都行）" autocomplete="off" />
+          <div class="q-suggest" data-q-cmp-suggest hidden></div>
+        </div>
+        <div class="tool-chips q-chips mb-2" data-q-cmp-picks role="group" aria-label="选择对比标的"></div>
+        <div class="q-cmp-selected mb-3" data-q-cmp-selected></div>
         <div class="paper-card p-4 md:p-5 lively-skip mb-3" data-q-cmp-chart></div>
         <div class="paper-card q-table-wrap lively-skip">
           <table class="q-table">
@@ -424,6 +454,8 @@ const STOCK_BOARDS = [
           <span class="q-legend"><i class="q-lg-ma5"></i>MA5 <i class="q-lg-ma20"></i>MA20 <i class="q-lg-up"></i>涨 <i class="q-lg-dn"></i>跌</span>
         </div>
         <div class="q-d-grid" data-q-d-grid></div>
+        <h4 class="q-fd-h mt-4">跟哪些指数走（日收益相关系数）</h4>
+        <div data-q-d-corr></div>
         <p class="q-note">指标基于最近 130 个交易日的收盘价在浏览器本地计算，仅供参考，不构成投资建议。</p>
       </div>
     </div>
@@ -478,6 +510,7 @@ const STOCK_BOARDS = [
         <button type="button" class="tool-chip" data-q-fd-tab="ev" role="tab" aria-selected="false">五维能力</button>
         <button type="button" class="tool-chip" data-q-fd-tab="nav" role="tab" aria-selected="false">逐日净值</button>
         <button type="button" class="tool-chip" data-q-fd-tab="hold" role="tab" aria-selected="false">持仓与指数</button>
+        <button type="button" class="tool-chip" data-q-fd-tab="corr" role="tab" aria-selected="false">跟谁走</button>
       </div>
       <div data-q-fd-body class="q-fd-body"></div>
       <p class="q-note">净值与排名来自天天基金公开数据，指标在浏览器本地计算，仅供参考，不构成投资建议。</p>
@@ -487,6 +520,7 @@ const STOCK_BOARDS = [
   <script src={`${base}/js/quant.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-recs.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-compare.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-theme.js?v=${assetVer}`} defer></script>
 
   <style>
     .q-controls {
@@ -1103,6 +1137,204 @@ const STOCK_BOARDS = [
       display: block;
       width: 100%;
       height: auto;
+    }
+
+    :global(.q-sug i) {
+      margin-left: auto;
+      font-style: normal;
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-cmp-search) {
+      position: relative;
+      max-width: 26rem;
+    }
+
+    :global(.q-cmp-search .tool-input) {
+      width: 100%;
+    }
+
+    :global(.q-cmp-chip.is-on) {
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+      font-weight: 600;
+    }
+
+    :global(.q-cmp-tick) {
+      margin-right: 0.25rem;
+      color: var(--color-accent);
+    }
+
+    :global(.q-cmp-selected) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem 0.5rem;
+      font-size: 13px;
+    }
+
+    :global(.q-cmp-sel-title) {
+      font-weight: 600;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-cmp-sel) {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.15rem 0.3rem 0.15rem 0.55rem;
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      background: var(--color-surface);
+    }
+
+    :global(.q-cmp-sel i) {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+    }
+
+    :global(.q-cmp-sel button) {
+      border: none;
+      background: transparent;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0 0.2rem;
+    }
+
+    :global(.q-corr-list) {
+      list-style: none;
+      margin: 0.3rem 0 0.8rem;
+      padding: 0;
+    }
+
+    :global(.q-corr-list li) {
+      display: grid;
+      grid-template-columns: minmax(5rem, 9rem) 1fr 3rem 4.6rem;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.22rem 0;
+      font-size: 13px;
+    }
+
+    :global(.q-corr-bar) {
+      display: block;
+      height: 0.4rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--color-border) 60%, transparent);
+      overflow: hidden;
+    }
+
+    :global(.q-corr-bar i) {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    :global(.q-corr-bar i.q-up) {
+      background: #c0392b;
+    }
+
+    :global(.q-corr-bar i.q-down) {
+      background: #1e8449;
+    }
+
+    :global(.q-corr-val) {
+      font-family: "JetBrains Mono", monospace;
+      text-align: right;
+    }
+
+    :global(.q-corr-tag) {
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-themes) {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+      gap: 0.6rem;
+    }
+
+    :global(.q-theme) {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      background: var(--color-surface);
+      color: var(--color-text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    :global(.q-theme:hover) {
+      border-color: var(--color-accent);
+    }
+
+    :global(.q-theme.is-on) {
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    }
+
+    :global(.q-theme-nm) {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      width: 100%;
+      font-weight: 600;
+    }
+
+    :global(.q-theme-nm i) {
+      font-style: normal;
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-theme-nm em) {
+      margin-left: auto;
+      font-style: normal;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+    }
+
+    :global(.q-theme-chg) {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1.05rem;
+    }
+
+    :global(.q-theme-sub) {
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-theme-score) {
+      font-size: 12px;
+    }
+
+    :global(.q-theme-head) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    :global([data-q-theme-detail] svg) {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    :global(.q-theme-create .q-search-wrap) {
+      position: relative;
+      min-width: 14rem;
     }
 
     :global(.q-d-grid-6) {

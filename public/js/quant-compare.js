@@ -19,13 +19,15 @@
   ];
   var MAX_PICK = 6;
   var state = { mode: 'stock', range: 90, picks: [], loading: false };
+  /* 搜索加进来的标的（不在自选/基金清单里也能对比） */
+  var extras = { stock: {}, fund: {} };
 
   function storeGet(k, d) {
     try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; }
   }
   function storeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  function candidates() {
+  function baseCandidates() {
     if (state.mode === 'stock') {
       return API.allIds().map(function (id) { return { key: id, name: API.nameOf(id) }; });
     }
@@ -34,10 +36,32 @@
       return { key: r.FCODE, name: API.fundNameOf ? API.fundNameOf(r.FCODE, r.SHORTNAME) : r.SHORTNAME };
     });
   }
+  function candidates() {
+    var list = baseCandidates();
+    var seen = {};
+    list.forEach(function (c) { seen[c.key] = 1; });
+    Object.keys(extras[state.mode] || {}).forEach(function (k) {
+      if (!seen[k]) list.push({ key: k, name: extras[state.mode][k], extra: true });
+    });
+    return list;
+  }
 
   function defaultPicks() {
     var c = candidates();
     return c.slice(0, Math.min(3, c.length)).map(function (x) { return x.key; });
+  }
+
+  function seriesOfStock(key, bars) {
+    if (!bars || bars.length < 2) return null;
+    var days = state.range;
+    var cut = new Date(bars[bars.length - 1].d).getTime() - days * 86400000;
+    var sel = bars.filter(function (b) { return new Date(b.d).getTime() >= cut; });
+    if (sel.length < 2) sel = bars.slice(-Math.min(bars.length, 5));
+    return {
+      name: API.nameOf(key),
+      pts: sel.map(function (b) { return { d: b.d, v: b.c }; }),
+      score: API.scoreOf(API.metricOf(key)),
+    };
   }
 
   /* 取一条序列：[{d:'2026-12-09', v:number}]，按自然日窗口切 */
@@ -45,15 +69,10 @@
     var days = state.range;
     if (state.mode === 'stock') {
       var bars = API.histSnapshot(key) || [];
-      if (bars.length < 2) return Promise.resolve(null);
-      var cut = new Date(bars[bars.length - 1].d).getTime() - days * 86400000;
-      var sel = bars.filter(function (b) { return new Date(b.d).getTime() >= cut; });
-      if (sel.length < 2) sel = bars.slice(-Math.min(bars.length, 5));
-      return Promise.resolve({
-        name: API.nameOf(key),
-        pts: sel.map(function (b) { return { d: b.d, v: b.c }; }),
-        score: API.scoreOf(API.metricOf(key)),
-      });
+      if (bars.length < 2 && API.fetchHist) {
+        return API.fetchHist(key).then(function (b) { return seriesOfStock(key, b || []); });
+      }
+      return Promise.resolve(seriesOfStock(key, bars));
     }
     if (!ENH || !ENH.fetchFundFull) return Promise.resolve(null);
     return ENH.fetchFundFull(key).then(function (full) {
@@ -187,10 +206,23 @@
     picksBox.innerHTML = cands.length
       ? cands.map(function (c) {
           var on = state.picks.indexOf(c.key) >= 0;
-          return '<button type="button" class="tool-chip' + (on ? ' active' : '') + '" data-q-cmp-pick="' + esc(c.key) + '">' +
-            esc(c.name) + '</button>';
+          return '<button type="button" class="tool-chip q-cmp-chip' + (on ? ' active is-on' : '') + '" ' +
+            'aria-pressed="' + (on ? 'true' : 'false') + '" data-q-cmp-pick="' + esc(c.key) + '">' +
+            (on ? '<b class="q-cmp-tick">✓</b>' : '') + esc(c.name) + '</button>';
         }).join('')
-      : '<span class="q-na">' + (state.mode === 'stock' ? '还没有可对比的标的，先在上面添加自选股或指数。' : '基金清单还是空的。') + '</span>';
+      : '<span class="q-na">' + (state.mode === 'stock' ? '还没有可对比的标的，用下面的搜索框直接输入代码或名称添加。' : '基金清单还是空的，用下面的搜索框直接搜基金。') + '</span>';
+
+    var selBox = $('[data-q-cmp-selected]');
+    if (selBox) {
+      selBox.innerHTML = state.picks.length
+        ? '<span class="q-cmp-sel-title">已选 ' + state.picks.length + ' / ' + MAX_PICK + '</span>' +
+          state.picks.map(function (k, i) {
+            return '<span class="q-cmp-sel"><i style="background:' + COLORS[i % COLORS.length] + '"></i>' +
+              esc(known[k] || k) + '<button type="button" data-q-cmp-unpick="' + esc(k) + '" aria-label="移除 ' + esc(known[k] || k) + '">×</button></span>';
+          }).join('') +
+          '<button type="button" class="tool-btn" data-q-cmp-clear>清空</button>'
+        : '<span class="q-na">还没选标的：点上面的名字，或在下面搜索添加（最多 ' + MAX_PICK + ' 个）。</span>';
+    }
 
     if (!state.picks.length) {
       chart.innerHTML = '<div class="q-na">上面点选 2–6 个标的就能开始对比。</div>';
@@ -248,17 +280,96 @@
         return;
       }
       var pick = e.target.closest('[data-q-cmp-pick]');
-      if (pick) {
-        var key = pick.dataset.qCmpPick;
-        var i = state.picks.indexOf(key);
-        if (i >= 0) state.picks.splice(i, 1);
-        else {
-          if (state.picks.length >= MAX_PICK) state.picks.shift();
-          state.picks.push(key);
-        }
+      if (pick) { toggle(pick.dataset.qCmpPick); return; }
+      var un = e.target.closest('[data-q-cmp-unpick]');
+      if (un) { toggle(un.dataset.qCmpUnpick); return; }
+      if (e.target.closest('[data-q-cmp-clear]')) {
+        state.picks = [];
         storeSet('quantCmpPicks_' + state.mode, state.picks);
         render();
       }
+    });
+    bindSearch();
+  }
+
+  function toggle(key) {
+    var i = state.picks.indexOf(key);
+    if (i >= 0) state.picks.splice(i, 1);
+    else {
+      if (state.picks.length >= MAX_PICK) state.picks.shift();
+      state.picks.push(key);
+    }
+    storeSet('quantCmpPicks_' + state.mode, state.picks);
+    render();
+  }
+
+  /* 搜索添加：股票/指数走东财联想，基金走天天基金联想 */
+  function searchSuggest(q) {
+    if (state.mode === 'stock') {
+      var u = 'https://searchapi.eastmoney.com/api/suggest/get?type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=8&input=' + encodeURIComponent(q);
+      return API.jsonp(u, 'cb', 12000).then(function (r) {
+        var d = (r && r.QuotationCodeTable && r.QuotationCodeTable.Data) || [];
+        return d.filter(function (x) { return x.QuoteID && x.Name; }).map(function (x) {
+          return { key: x.QuoteID, name: x.Name, tip: x.SecurityTypeName || '' };
+        });
+      });
+    }
+    var f = 'https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx?m=1&key=' + encodeURIComponent(q);
+    return API.jsonp(f, 'callback', 12000).then(function (r) {
+      var d = (r && r.Datas) || [];
+      return d.filter(function (x) { return x.CODE && x.NAME; }).slice(0, 8).map(function (x) {
+        return { key: x.CODE, name: x.NAME, tip: (x.FundBaseInfo && x.FundBaseInfo.FTYPE) || '' };
+      });
+    });
+  }
+
+  function bindSearch() {
+    var input = $('[data-q-cmp-search]');
+    var box = $('[data-q-cmp-suggest]');
+    if (!input || !box) return;
+    var timer = null;
+    function close() { box.hidden = true; box.innerHTML = ''; }
+    input.addEventListener('input', function () {
+      var q = input.value.trim();
+      clearTimeout(timer);
+      if (!q) { close(); return; }
+      timer = setTimeout(function () {
+        searchSuggest(q).then(function (list) {
+          if (!list.length) {
+            box.innerHTML = '<div class="q-sug-empty">没找到「' + esc(q) + '」，换个关键词或直接输入代码。</div>';
+            box.hidden = false;
+            return;
+          }
+          box.innerHTML = list.map(function (x) {
+            return '<button type="button" class="q-sug" data-q-cmp-add="' + esc(x.key) + '" data-q-cmp-addname="' + esc(x.name) + '">' +
+              '<span class="q-code">' + esc(x.key.split('.').pop()) + '</span>' + esc(x.name) +
+              (x.tip ? '<i>' + esc(x.tip) + '</i>' : '') + '</button>';
+          }).join('');
+          box.hidden = false;
+        }).catch(function () {
+          box.innerHTML = '<div class="q-sug-empty">搜索接口暂时不可用，稍后再试。</div>';
+          box.hidden = false;
+        });
+      }, 350);
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-q-cmp-add]');
+      if (!b) return;
+      var key = b.dataset.qCmpAdd;
+      extras[state.mode][key] = b.dataset.qCmpAddname;
+      storeSet('quantCmpExtra_' + state.mode, extras[state.mode]);
+      if (state.picks.indexOf(key) < 0) {
+        if (state.picks.length >= MAX_PICK) state.picks.shift();
+        state.picks.push(key);
+        storeSet('quantCmpPicks_' + state.mode, state.picks);
+      }
+      input.value = '';
+      close();
+      render();
+    });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.q-cmp-search')) close();
     });
   }
 
@@ -266,6 +377,8 @@
     if (!$('[data-q-cmp-root]')) return;
     state.range = Number(storeGet('quantCmpRange', 90)) || 90;
     state.mode = storeGet('quantCmpMode', 'stock') === 'fund' ? 'fund' : 'stock';
+    extras.stock = storeGet('quantCmpExtra_stock', {}) || {};
+    extras.fund = storeGet('quantCmpExtra_fund', {}) || {};
     state.picks = storeGet('quantCmpPicks_' + state.mode, []);
     if (!Array.isArray(state.picks)) state.picks = [];
     bind();

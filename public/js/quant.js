@@ -357,6 +357,20 @@
     return /^(sh|sz)/.test(c) ? c : '';
   }
 
+  /* 美股日线：新浪 US_MinKService（港股只有东财一条路，走下面的备用源） */
+  function fetchHistUs(id) {
+    var c = txCode(id);
+    if (c.indexOf('us') !== 0) return Promise.resolve([]);
+    var sym = c.slice(2);
+    var name = cbName('qus');
+    var src = 'https://stock.finance.sina.com.cn/usstock/api/jsonp.php/' + name + '=/US_MinKService.getDailyK?symbol=' + sym + '&___qn=3';
+    return jsonpVar(src, name).then(function (list) {
+      return (list || []).map(function (it) {
+        return { d: it.d, o: Number(it.o), h: Number(it.h), l: Number(it.l), c: Number(it.c), v: Number(it.v) };
+      }).filter(function (b) { return isFinite(b.c) && b.c > 0; });
+    }).catch(function () { return []; });
+  }
+
   var histCache = store.get('quantHist', {});
   if (!histCache || typeof histCache !== 'object') histCache = {};
   var klineStat = { sina: 0, east: 0, none: 0 };
@@ -400,9 +414,12 @@
     }
     return viaSina.then(function (bars) {
       if (bars.length) { klineStat.sina++; return bars; }
-      return fetchHistEast(id).then(function (b2) {
-        if (b2.length) klineStat.east++; else klineStat.none++;
-        return b2;
+      return fetchHistUs(id).then(function (b1) {
+        if (b1.length) { klineStat.sina++; return b1.slice(-HIST_FETCH); }
+        return fetchHistEast(id).then(function (b2) {
+          if (b2.length) klineStat.east++; else klineStat.none++;
+          return b2;
+        });
       });
     }).then(function (bars) {
       hist[id] = bars;
@@ -736,6 +753,35 @@
       sxy += (xs[i] - mx) * (ys[i] - my);
       sxx += (xs[i] - mx) * (xs[i] - mx);
       syy += (ys[i] - my) * (ys[i] - my);
+    }
+    if (!sxx || !syy) return null;
+    return sxy / Math.sqrt(sxx * syy);
+  }
+  function retSeriesOf(bars) {
+    var m = {};
+    for (var i = 1; i < (bars || []).length; i++) m[bars[i].d] = Math.log(bars[i].c / bars[i - 1].c);
+    return m;
+  }
+  function corrOf(a, b) { return corr(a, b); }
+  /* 按先后顺序对齐再算相关：基金净值公布日比交易日晚一天，按日期精确匹配会把相关度算没 */
+  function corrAligned(a, b, minN) {
+    var ka = Object.keys(a).sort();
+    var kb = Object.keys(b).sort();
+    var n = Math.min(ka.length, kb.length);
+    if (n < (minN || 15)) return null;
+    var xs = [];
+    var ys = [];
+    for (var i = 1; i <= n; i++) {
+      xs.push(a[ka[ka.length - i]]);
+      ys.push(b[kb[kb.length - i]]);
+    }
+    var mx = xs.reduce(function (p, q) { return p + q; }, 0) / n;
+    var my = ys.reduce(function (p, q) { return p + q; }, 0) / n;
+    var sxy = 0, sxx = 0, syy = 0;
+    for (var j = 0; j < n; j++) {
+      sxy += (xs[j] - mx) * (ys[j] - my);
+      sxx += (xs[j] - mx) * (xs[j] - mx);
+      syy += (ys[j] - my) * (ys[j] - my);
     }
     if (!sxx || !syy) return null;
     return sxy / Math.sqrt(sxx * syy);
@@ -1388,6 +1434,62 @@
       b.classList.toggle('active', Number(b.dataset.qDRange) === detailRange);
     });
   }
+  /* 详情弹窗里的「相关指数」：这只票跟着哪些指数走 */
+  var EXTRA_BENCH = [['1.000300', '沪深300'], ['1.000905', '中证500'], ['0.399005', '中小100']];
+  function benchIds() {
+    var ids = indices.slice();
+    EXTRA_BENCH.forEach(function (b) { if (ids.indexOf(b[0]) < 0) ids.push(b[0]); });
+    return ids;
+  }
+  function benchName(id) {
+    for (var i = 0; i < EXTRA_BENCH.length; i++) if (EXTRA_BENCH[i][0] === id) return EXTRA_BENCH[i][1];
+    return nameOf(id);
+  }
+  function corrBarsHtml(rows) {
+    if (!rows.length) return '<div class="q-na">历史数据还不够，暂时算不出相关性。</div>';
+    return '<ul class="q-corr-list">' + rows.map(function (r) {
+      var w = Math.min(100, Math.abs(r.v) * 100).toFixed(0);
+      return '<li><span class="q-corr-nm">' + esc(r.name) + '</span>' +
+        '<span class="q-corr-bar"><i class="' + (r.v >= 0 ? 'q-up' : 'q-down') + '" style="width:' + w + '%"></i></span>' +
+        '<span class="q-corr-val ' + (r.v >= 0 ? 'q-up' : 'q-down') + '">' + r.v.toFixed(2) + '</span>' +
+        '<span class="q-corr-tag">' + corrTag(r.v) + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  function corrTag(v) {
+    var a = Math.abs(v);
+    if (a >= 0.8) return '几乎同步';
+    if (a >= 0.6) return '强相关';
+    if (a >= 0.4) return '中等相关';
+    if (a >= 0.2) return '弱相关';
+    return '基本无关';
+  }
+  var detailCorrTried = {};
+  function renderDetailCorr() {
+    var box = $('[data-q-d-corr]');
+    if (!box || !detailId) return;
+    var mine = retSeries(detailId);
+    var rows = [];
+    var pending = [];
+    benchIds().forEach(function (id) {
+      if (id === detailId) return;
+      if (!(hist[id] || []).length) {
+        /* 每个指数只试一次，接口没数据就不再反复请求 */
+        if (!detailCorrTried[id]) { detailCorrTried[id] = 1; pending.push(id); }
+        return;
+      }
+      var v = corrAligned(mine, retSeries(id));
+      if (v != null) rows.push({ name: benchName(id), v: v });
+    });
+    rows.sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
+    box.innerHTML = corrBarsHtml(rows);
+    if (pending.length) {
+      var keep = detailId;
+      Promise.all(pending.map(function (id) { return loadHist(id); })).then(function () {
+        if (detailId === keep) renderDetailCorr();
+      });
+    }
+  }
+
   function openDetail(id) {
     var modal = $('[data-q-detail-modal]');
     if (!modal) return;
@@ -1405,6 +1507,7 @@
     $('[data-q-d-score]').textContent = s == null ? '--' : s + ' 分 · ' + rating(s);
     $('[data-q-d-score]').className = 'q-d-score ' + ratingCls(s);
     renderDetailChart();
+    renderDetailCorr();
     var items = [
       ['近 5 日', pct(m && m.ret5), cls(m && m.ret5)],
       ['近 20 日', pct(m && m.ret20), cls(m && m.ret20)],
@@ -1678,6 +1781,18 @@
     refreshFunds: function () { loadFunds(true); },
     watchSnapshot: function () { return watch.slice(); },
     indicesSnapshot: function () { return indices.slice(); },
+    benchIds: benchIds,
+    benchName: benchName,
+    fetchHist: function (id) { return loadHist(id); },
+    fetchQuotes: function (ids) {
+      return fetchEastmoney(ids).catch(function () { return fetchTencent(ids); });
+    },
+    computeMetrics: computeMetrics,
+    retSeriesOf: retSeriesOf,
+    corrOf: corrOf,
+    corrAligned: corrAligned,
+    corrBarsHtml: corrBarsHtml,
+    rememberName: rememberName,
     allIds: allIds,
     nameOf: nameOf,
     histSnapshot: function (id) { return (hist[id] || []).slice(); },
