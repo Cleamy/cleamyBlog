@@ -231,8 +231,8 @@ const STOCK_BOARDS = [
           <table class="q-table q-mx">
             <thead>
               <tr>
-                <th>名称</th><th>近 1 月</th><th>近 3 月</th><th>近 6 月</th><th>近 1 年</th><th>今年来</th>
-                <th>同类排名</th><th>年化收益</th><th>年化波动</th><th>最大回撤</th><th>夏普</th>
+                <th>名称</th><th>近 1 月</th><th>近 3 月</th><th>近 6 月</th><th>近 1 年</th><th>近 2 年</th><th>近 3 年</th><th>近 5 年</th><th>今年来</th>
+                <th>同类排名</th><th>年化收益</th><th>年化波动</th><th>最大回撤</th><th>夏普</th><th>卡玛</th><th>胜率</th>
                 <th>选证能力</th><th>收益率</th><th>抗风险</th><th>稳定性</th><th>择时能力</th><th>评分</th>
               </tr>
             </thead>
@@ -330,6 +330,49 @@ const STOCK_BOARDS = [
         </p>
       </section>
 
+      <!-- ——— 走势与指标对比 ——— -->
+      <section class="mb-10" data-q-cmp-root>
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">对比</h2>
+          <div class="q-fund-tools">
+            <div class="tool-chips q-chips" role="tablist" aria-label="对比类型">
+              <button type="button" class="tool-chip active" data-q-cmp-mode="stock" role="tab" aria-selected="true">股票 / 指数</button>
+              <button type="button" class="tool-chip" data-q-cmp-mode="fund" role="tab" aria-selected="false">基金</button>
+            </div>
+          </div>
+        </div>
+        <div class="tool-chips q-chips mb-3" role="group" aria-label="对比区间">
+          <button type="button" class="tool-chip" data-q-cmp-range="7">近 7 天</button>
+          <button type="button" class="tool-chip" data-q-cmp-range="14">近 14 天</button>
+          <button type="button" class="tool-chip" data-q-cmp-range="30">近 30 天</button>
+          <button type="button" class="tool-chip active" data-q-cmp-range="90">近 90 天</button>
+          <button type="button" class="tool-chip" data-q-cmp-range="120">近 120 天</button>
+          <button type="button" class="tool-chip" data-q-cmp-range="180">近 180 天</button>
+          <button type="button" class="tool-chip" data-q-cmp-range="365">近 1 年</button>
+          <button type="button" class="tool-chip" data-q-cmp-range="730">近 2 年</button>
+        </div>
+        <div class="tool-chips q-chips mb-3" data-q-cmp-picks role="group" aria-label="选择对比标的"></div>
+        <div class="paper-card p-4 md:p-5 lively-skip mb-3" data-q-cmp-chart></div>
+        <div class="paper-card q-table-wrap lively-skip">
+          <table class="q-table">
+            <thead>
+              <tr>
+                <th>名称</th><th>区间收益</th><th>年化收益</th><th>年化波动</th><th>最大回撤</th>
+                <th>夏普</th><th>上涨占比</th><th>数据点</th><th>评分</th>
+              </tr>
+            </thead>
+            <tbody data-q-cmp-table>
+              <tr><td colspan="9" class="q-empty">正在准备对比…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="q-note mt-3">
+          一次最多选 6 个标的，起点统一归一到 100，所以看的是相对强弱而不是绝对价格。
+          股票和指数用日 K 线，基金用累计净值；区间收益、年化、波动、回撤、夏普都在浏览器本地按所选区间重新计算。
+          不同标的的交易日不完全对齐时按前值填充，<strong>这不构成任何投资建议</strong>。
+        </p>
+      </section>
+
       <section>
         <div class="q-head">
           <h2 class="font-hand text-2xl text-accent">财经快讯</h2>
@@ -369,8 +412,15 @@ const STOCK_BOARDS = [
         </div>
         <div class="q-d-spark" data-q-d-spark></div>
         <div class="q-d-ranges">
-          <button type="button" class="tool-chip" data-q-d-range="60">近 60 日</button>
-          <button type="button" class="tool-chip" data-q-d-range="130">近 130 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="7">近 7 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="14">近 14 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="30">近 30 日</button>
+          <button type="button" class="tool-chip active" data-q-d-range="60">近 60 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="90">近 90 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="120">近 120 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="180">近 180 日</button>
+          <button type="button" class="tool-chip" data-q-d-range="250">近 1 年</button>
+          <button type="button" class="tool-chip" data-q-d-range="500">近 2 年</button>
           <span class="q-legend"><i class="q-lg-ma5"></i>MA5 <i class="q-lg-ma20"></i>MA20 <i class="q-lg-up"></i>涨 <i class="q-lg-dn"></i>跌</span>
         </div>
         <div class="q-d-grid" data-q-d-grid></div>
@@ -427,6 +477,7 @@ const STOCK_BOARDS = [
         <button type="button" class="tool-chip" data-q-fd-tab="period" role="tab" aria-selected="false">阶段涨幅</button>
         <button type="button" class="tool-chip" data-q-fd-tab="ev" role="tab" aria-selected="false">五维能力</button>
         <button type="button" class="tool-chip" data-q-fd-tab="nav" role="tab" aria-selected="false">逐日净值</button>
+        <button type="button" class="tool-chip" data-q-fd-tab="hold" role="tab" aria-selected="false">持仓与指数</button>
       </div>
       <div data-q-fd-body class="q-fd-body"></div>
       <p class="q-note">净值与排名来自天天基金公开数据，指标在浏览器本地计算，仅供参考，不构成投资建议。</p>
@@ -435,6 +486,7 @@ const STOCK_BOARDS = [
 
   <script src={`${base}/js/quant.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-recs.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-compare.js?v=${assetVer}`} defer></script>
 
   <style>
     .q-controls {
@@ -728,7 +780,7 @@ const STOCK_BOARDS = [
     }
 
     :global(.q-news-time) {
-      flex: 0 0 3rem;
+      flex: 0 0 7.4rem;
       font-family: "JetBrains Mono", monospace;
       font-size: 12px;
       color: var(--color-text-secondary);
@@ -1000,6 +1052,59 @@ const STOCK_BOARDS = [
       color: var(--color-text-secondary);
     }
 
+    :global(.q-fd-p) {
+      margin: 0.4rem 0;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-bar-cell) {
+      width: 40%;
+      min-width: 4rem;
+    }
+
+    :global(.q-bar) {
+      display: block;
+      height: 0.45rem;
+      border-radius: 999px;
+      background: var(--color-accent);
+      opacity: 0.55;
+    }
+
+    :global(.q-cmp-legend) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.9rem;
+      margin-bottom: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--color-text-secondary);
+    }
+
+    :global(.q-cmp-legend i) {
+      display: inline-block;
+      width: 0.8rem;
+      height: 0.2rem;
+      margin-right: 0.3rem;
+      border-radius: 2px;
+      vertical-align: middle;
+    }
+
+    :global(.q-cmp-dot) {
+      display: inline-block;
+      width: 0.55rem;
+      height: 0.55rem;
+      margin-right: 0.35rem;
+      border-radius: 50%;
+      vertical-align: middle;
+    }
+
+    :global([data-q-cmp-chart] svg) {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
     :global(.q-d-grid-6) {
       grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
     }
@@ -1045,7 +1150,7 @@ const STOCK_BOARDS = [
     }
 
     :global(.q-news-item-arch) .q-news-time {
-      flex: 0 0 4.6rem;
+      flex: 0 0 7.4rem;
     }
 
     :global(.q-news-day) {

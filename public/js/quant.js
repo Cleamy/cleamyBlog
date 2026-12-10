@@ -12,7 +12,8 @@
   var DEFAULT_WATCH = ['1.600519', '0.300750', '0.002594', '1.600036'];
   var FUND_TYPES = JSON.parse($('#quant-funds').textContent);
   var QUOTE_FIELDS = 'f2,f3,f4,f5,f6,f12,f13,f14,f15,f16,f17,f18';
-  var HIST_LEN = 130;
+  var HIST_LEN = 130;      /* 指标计算窗口：近 130 个交易日 */
+  var HIST_FETCH = 500;    /* 实际抓取长度：约两年，够画 7/14/30/90/120/180/1年/2年 曲线 */
   var RF = 2; /* 无风险利率假设 2%，仅用于夏普比率 */
 
   var store = {
@@ -365,7 +366,7 @@
     var p = String(id).split('.');
     if (p.length !== 2) return Promise.resolve([]);
     var url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + p[0] + '.' + p[1] +
-      '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=101&fqt=1&end=20500101&lmt=' + HIST_LEN;
+      '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=101&fqt=1&end=20500101&lmt=' + HIST_FETCH;
     return jsonp(url, 'cb').then(function (res) {
       var kl = res && res.data && res.data.klines;
       if (!kl || !kl.length) return [];
@@ -379,7 +380,7 @@
   function loadHist(id) {
     if (histDone[id]) return Promise.resolve(hist[id] || []);
     var cached = histCache[id];
-    if (cached && Date.now() - cached.t < 30 * 60000 && cached.bars && cached.bars.length) {
+    if (cached && Date.now() - cached.t < 30 * 60000 && cached.bars && cached.bars.length >= 200) {
       hist[id] = cached.bars;
       histDone[id] = true;
       klineStat.cached = (klineStat.cached || 0) + 1;
@@ -390,7 +391,7 @@
     if (sym) {
       var name = cbName('qhk');
       var src = 'https://quotes.sina.cn/cn/api/jsonp_v2.php/' + name + '=/CN_MarketDataService.getKLineData?symbol=' +
-        sym + '&scale=240&ma=no&datalen=' + HIST_LEN;
+        sym + '&scale=240&ma=no&datalen=' + HIST_FETCH;
       viaSina = jsonpVar(src, name).then(function (list) {
         return (list || []).map(function (it) {
           return { d: it.day, o: Number(it.open), h: Number(it.high), l: Number(it.low), c: Number(it.close), v: Number(it.volume) };
@@ -638,7 +639,11 @@
     return 'background:' + (s >= 50 ? 'rgba(192,57,43,' : 'rgba(30,132,73,') + a.toFixed(3) + ')';
   }
 
-  function metricOf(id) { return computeMetrics(hist[id]); }
+  function metricOf(id) {
+    var bars = hist[id];
+    if (!bars || !bars.length) return null;
+    return computeMetrics(bars.length > HIST_LEN ? bars.slice(-HIST_LEN) : bars);
+  }
   function quoteOf(id) {
     for (var i = 0; i < quoteRows.length; i++) {
       if (quoteRows[i].f13 + '.' + quoteRows[i].f12 === id) return quoteRows[i];
@@ -994,7 +999,15 @@
     });
     var annRet = (Math.pow(c[c.length - 1] / c[0], 244 / (c.length - 1)) - 1) * 100;
     var vol = sd * Math.sqrt(244) * 100;
-    return { vol: vol, mdd: dd * 100, annRet: annRet, sharpe: vol ? (annRet - RF) / vol : null };
+    var up = lr.filter(function (x) { return x > 0; }).length;
+    return {
+      vol: vol,
+      mdd: dd * 100,
+      annRet: annRet,
+      sharpe: vol ? (annRet - RF) / vol : null,
+      calmar: dd ? annRet / Math.abs(dd * 100) : null,
+      winRate: lr.length ? up / lr.length * 100 : null,
+    };
   }
   function fundScore(code) {
     var p = fundPeriod(code, 'Y');
@@ -1079,7 +1092,7 @@
     var body = $('[data-q-fmatrix]');
     if (!body) return;
     if (!fundRows.length) {
-      body.innerHTML = '<tr><td colspan="16" class="q-empty">基金数据加载中…</td></tr>';
+      body.innerHTML = '<tr><td colspan="22" class="q-empty">基金数据加载中…</td></tr>';
       return;
     }
     var rows = fundRows.map(function (r) {
@@ -1106,12 +1119,14 @@
       }).join('');
       return '<tr>' +
         '<td>' + esc(fundNameOf(code, it.r.SHORTNAME)) + '</td>' +
-        cell('Y', 20) + cell('3Y', 40) + cell('6Y', 60) + cell('1N', 80) + cell('JN', 60) +
+        cell('Y', 20) + cell('3Y', 40) + cell('6Y', 60) + cell('1N', 80) + cell('2N', 100) + cell('3N', 150) + cell('5N', 200) + cell('JN', 60) +
         '<td class="q-num">' + rankText(code) + '</td>' +
         '<td class="q-num">' + (st ? st.annRet.toFixed(1) + '%' : '--') + '</td>' +
         '<td class="q-num">' + (st ? st.vol.toFixed(1) + '%' : '--') + '</td>' +
         '<td class="q-num q-down">' + (st ? st.mdd.toFixed(1) + '%' : '--') + '</td>' +
         '<td class="q-num ' + cls(st && st.sharpe) + '">' + (st && st.sharpe != null ? st.sharpe.toFixed(2) : '--') + '</td>' +
+        '<td class="q-num ' + cls(st && st.calmar) + '">' + (st && st.calmar != null ? st.calmar.toFixed(2) : '--') + '</td>' +
+        '<td class="q-num">' + (st && st.winRate != null ? st.winRate.toFixed(1) + '%' : '--') + '</td>' +
         evCells +
         '<td class="q-num q-score ' + ratingCls(it.s) + '" style="' + heatScore(it.s) + '">' + (it.s == null ? '--' : it.s) + '</td>' +
         '</tr>';
@@ -1440,7 +1455,7 @@
     }
     box.innerHTML = rows.map(function (n) {
       return '<li class="q-news-item">' +
-        '<time class="q-news-time">' + esc((n.time || '').slice(11, 16)) + '</time>' +
+        '<time class="q-news-time" title="' + esc(n.time || '') + '">' + esc((n.time || '').slice(0, 16)) + '</time>' +
         '<div class="q-news-body">' +
         (n.url
           ? '<button type="button" class="q-news-text" data-news="' + esc(n.url) + '" data-news-title="' + esc(n.text.slice(0, 40)) + '">' + esc(n.text) + '</button>'
@@ -1452,7 +1467,7 @@
   }
 
   function newsFromSina() {
-    return jsonp('https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=30&zhibo_id=152&dire=f&dpc=1', 'callback')
+    return jsonp('https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=100&zhibo_id=152&dire=f&dpc=1', 'callback')
       .then(function (r) {
         var list = (r && r.result && r.result.data && r.result.data.feed && r.result.data.feed.list) || [];
         if (!list.length) throw new Error('empty');
@@ -1506,6 +1521,7 @@
     }
     lastNews = now;
     renderNews();
+    if (window.QuantAPI && window.QuantAPI.onLiveNews) window.QuantAPI.onLiveNews(newsItems);
   }
 
   function openNews(url, title) {
@@ -1601,6 +1617,90 @@
     }
     document.addEventListener('visibilitychange', function () { if (!document.hidden) loadQuotes(); });
   }
+
+  /* pingzhongdata 没有 CORS 头，只能用 <script> 加载；这里把全局变量还原成脚本文本，
+     交给增强模块在自己的沙箱里解析（它要的是源码字符串） */
+  var PZ_TEXT_GLOBALS = [
+    'Data_netWorthTrend', 'Data_ACWorthTrend', 'Data_rateInSimilarType', 'Data_rateInSimilarPersent',
+    'Data_performanceEvaluation', 'Data_grandTotal', 'Data_currentFundManager', 'Data_assetAllocation',
+    'Data_fundSharesPositions', 'Data_holderStructure', 'Data_fluctuationScale',
+    'syl_1n', 'syl_6y', 'syl_3y', 'syl_1y', 'fS_name', 'fS_code',
+  ];
+  function pingzhongText(code) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      var done = false;
+      var t = setTimeout(function () { fail('timeout'); }, 20000);
+      function cleanup() {
+        clearTimeout(t);
+        s.remove();
+        PZ_TEXT_GLOBALS.forEach(function (k) { try { delete window[k]; } catch (e) { window[k] = undefined; } });
+      }
+      function fail(msg) { if (done) return; done = true; cleanup(); reject(new Error(msg)); }
+      s.onerror = function () { fail('network'); };
+      s.onload = function () {
+        if (done) return;
+        done = true;
+        var parts = PZ_TEXT_GLOBALS.map(function (k) {
+          var v = window[k];
+          if (v === undefined) return 'var ' + k + '=null;';
+          return 'var ' + k + '=' + JSON.stringify(v) + ';';
+        });
+        cleanup();
+        resolve(parts.join('\n'));
+      };
+      s.src = 'https://fund.eastmoney.com/pingzhongdata/' + code + '.js';
+      document.head.appendChild(s);
+    });
+  }
+
+  /* 供 quant-recs.js / quant-compare.js 使用的公开接口 */
+  window.QuantAPI = {
+    esc: esc, fmt: fmt, pct: pct, num: num, cls: cls, sign: sign, heat: heat, heatScore: heatScore,
+    rating: rating, ratingCls: ratingCls, stripTags: stripTags, jsonp: jsonp, amount: amount,
+    pingzhongText: pingzhongText,
+    renderNews: renderNews,
+    newsSnapshot: function () { return newsItems.slice(); },
+    newsCount: function () { return newsItems.length; },
+    fundRowsSnapshot: function () { return fundRows.slice(); },
+    fundMetaSnapshot: function () { return fundMeta; },
+    fundScore: fundScore,
+    fundTypeOf: fundTypeOf,
+    fundPeriod: fundPeriod,
+    fundStats: fundStats,
+    fundNameOf: fundNameOf,
+    isFundInList: function (code) { return allFundCodes().indexOf(code) >= 0; },
+    addFundToList: function (code, meta) {
+      var ok = addFund(code, meta);
+      if (ok) loadFunds(true);
+      return ok;
+    },
+    refreshFunds: function () { loadFunds(true); },
+    watchSnapshot: function () { return watch.slice(); },
+    indicesSnapshot: function () { return indices.slice(); },
+    allIds: allIds,
+    nameOf: nameOf,
+    histSnapshot: function (id) { return (hist[id] || []).slice(); },
+    metricOf: metricOf,
+    scoreOf: scoreOf,
+    quoteOf: quoteOf,
+    toggleWatch: function (id, name) {
+      rememberName(id, name);
+      var i = watch.indexOf(id);
+      if (i >= 0) watch.splice(i, 1);
+      else watch.push(id);
+      store.set('quantWatch', watch);
+      renderWatch(quoteRows);
+      renderMatrix();
+      renderPerf();
+      renderCorr();
+      renderScatter();
+      loadQuotes();
+      if (i < 0) loadHist(id).then(function () { renderMatrix(); renderPerf(); renderCorr(); renderScatter(); });
+      return i < 0;
+    },
+    openDetail: openDetail,
+  };
 
   renderHealth();
   bindSearch();
