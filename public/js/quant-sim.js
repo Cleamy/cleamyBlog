@@ -367,10 +367,85 @@
   }
 
   /* ————————————————— 性价比榜：把自选股和基金清单拉出来统一打分 ————————————————— */
+  var RANK_SORTS = [
+    ['value', '性价比'], ['med', '未来 1 年中位'], ['ann', '年化收益'],
+    ['mdd', '回撤更小'], ['win', '盈利概率'], ['ret', '近 250 日'],
+  ];
+  var RANK_KINDS = [['all', '全部'], ['stock', '股票 / 指数'], ['fund', '基金']];
+  var rankState = { sort: 'value', kind: 'all', rows: [], done: false };
+
+  function rankVisible() {
+    var rows = rankState.rows.filter(function (r) {
+      if (rankState.kind === 'fund') return r.kind === '基金';
+      if (rankState.kind === 'stock') return r.kind !== '基金';
+      return true;
+    });
+    var k = rankState.sort;
+    rows.sort(function (a, b) {
+      var av = a[k];
+      var bv = b[k];
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return bv - av;
+    });
+    return rows;
+  }
+
+  function paintRank() {
+    var box = $('[data-q-sim-rank]');
+    if (!box) return;
+    if (!rankState.done) return;
+    var rows = rankVisible();
+    var vals = rows.map(function (r) { return r.value; }).filter(function (v) { return v != null; });
+    var lo = vals.length ? Math.min.apply(null, vals) : 0;
+    var hi = vals.length ? Math.max.apply(null, vals) : 1;
+    var span = (hi - lo) || 1;
+    var head = '<div class="q-rank-tools">' +
+      '<div class="tool-chips q-chips" role="group" aria-label="筛选类型">' +
+      RANK_KINDS.map(function (k) {
+        return '<button type="button" class="tool-chip' + (k[0] === rankState.kind ? ' active' : '') + '" data-q-rank-kind="' + k[0] + '">' + k[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="tool-chips q-chips" role="group" aria-label="排序依据">' +
+      RANK_SORTS.map(function (k) {
+        return '<button type="button" class="tool-chip' + (k[0] === rankState.sort ? ' active' : '') + '" data-q-rank-sort="' + k[0] + '">' + k[1] + '</button>';
+      }).join('') + '</div>' +
+      '<span class="q-note q-rank-count">共 ' + rows.length + ' 只，点任意一行带入上面的模拟器</span>' +
+      '</div>';
+    if (!rows.length) {
+      box.innerHTML = head + '<div class="q-na">这个筛选下没有标的。</div>';
+      return;
+    }
+    box.innerHTML = head +
+      '<div class="q-table-wrap"><table class="q-table q-rank-tb"><thead><tr>' +
+      '<th>名称</th><th>近 250 日</th><th class="q-hide-sm">年化</th><th class="q-hide-sm">年化波动</th>' +
+      '<th>最大回撤</th><th class="q-hide-sm">夏普</th><th>未来 1 年中位</th>' +
+      '<th class="q-hide-sm">盈利概率</th><th>性价比</th>' +
+      '</tr></thead><tbody>' +
+      rows.map(function (r) {
+        var w = r.value == null ? 0 : Math.round((r.value - lo) / span * 100);
+        return '<tr data-q-sim-pick="' + esc(r.key) + '" data-q-sim-kind="' + (r.kind === '基金' ? 'fund' : 'stock') + '">' +
+          '<td class="q-rank-name"><span class="q-rank-nm">' + esc(r.name) + '</span>' +
+          '<span class="q-rank-meta"><span class="q-code">' + esc(r.key.split('.').pop()) + '</span>' +
+          '<i class="q-rank-kind">' + esc(r.kind) + '</i></span></td>' +
+          '<td class="q-num ' + cls(r.ret) + '">' + sign(r.ret) + '%</td>' +
+          '<td class="q-num q-hide-sm ' + cls(r.ann) + '">' + (r.ann == null ? '--' : sign(r.ann) + '%') + '</td>' +
+          '<td class="q-num q-hide-sm">' + (r.vol == null ? '--' : r.vol.toFixed(1) + '%') + '</td>' +
+          '<td class="q-num q-down">' + r.mdd.toFixed(1) + '%</td>' +
+          '<td class="q-num q-hide-sm ' + cls(r.sharpe) + '">' + (r.sharpe == null ? '--' : r.sharpe.toFixed(2)) + '</td>' +
+          '<td class="q-num ' + cls(r.med) + '">' + sign(r.med) + '%</td>' +
+          '<td class="q-num q-hide-sm">' + r.win.toFixed(0) + '%</td>' +
+          '<td class="q-num q-rank-val"><b class="' + cls(r.value) + '">' + (r.value == null ? '--' : r.value.toFixed(2)) + '</b>' +
+          '<span class="q-rank-bar"><i class="' + (r.value >= 0 ? 'q-up' : 'q-down') + '" style="width:' + w + '%"></i></span></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="q-note mt-2">性价比 = 推演出来的未来 1 年中位年化 ÷ 年化波动，越高说明「同样的波动换来的收益越多」；' +
+      '条形是当前榜单里的相对位置。它完全来自历史数据，<strong>不代表推荐买入，也不构成任何投资建议</strong>。</p>';
+  }
+
   function renderRank() {
     var box = $('[data-q-sim-rank]');
     if (!box) return;
     box.innerHTML = '<div class="q-na">正在给自选股和基金清单算性价比…</div>';
+    rankState.done = false;
     var jobs = [];
     API.allIds().forEach(function (id) {
       jobs.push(loadSeries(id, 'stock').then(function (s) {
@@ -398,30 +473,13 @@
           med: med, win: f.win, value: value,
         });
       });
+      rankState.rows = rows;
+      rankState.done = true;
       if (!rows.length) {
         box.innerHTML = '<div class="q-na">自选股和基金清单里还没有足够的历史数据，先在上面加几只再看。</div>';
         return;
       }
-      rows.sort(function (a, b) { return (b.value == null ? -99 : b.value) - (a.value == null ? -99 : a.value); });
-      box.innerHTML = '<div class="q-table-wrap"><table class="q-table"><thead><tr>' +
-        '<th>名称</th><th>类型</th><th>近 250 日</th><th>年化</th><th>年化波动</th><th>最大回撤</th>' +
-        '<th>夏普</th><th>未来 1 年中位</th><th>盈利概率</th><th>性价比</th>' +
-        '</tr></thead><tbody>' +
-        rows.map(function (r) {
-          return '<tr data-q-sim-pick="' + esc(r.key) + '" data-q-sim-kind="' + (r.kind === '基金' ? 'fund' : 'stock') + '">' +
-            '<td>' + esc(r.name) + '<span class="q-code">' + esc(r.key.split('.').pop()) + '</span></td>' +
-            '<td>' + esc(r.kind) + '</td>' +
-            '<td class="q-num ' + cls(r.ret) + '">' + sign(r.ret) + '%</td>' +
-            '<td class="q-num ' + cls(r.ann) + '">' + (r.ann == null ? '--' : sign(r.ann) + '%') + '</td>' +
-            '<td class="q-num">' + (r.vol == null ? '--' : r.vol.toFixed(1) + '%') + '</td>' +
-            '<td class="q-num q-down">' + r.mdd.toFixed(1) + '%</td>' +
-            '<td class="q-num ' + cls(r.sharpe) + '">' + (r.sharpe == null ? '--' : r.sharpe.toFixed(2)) + '</td>' +
-            '<td class="q-num ' + cls(r.med) + '">' + sign(r.med) + '%</td>' +
-            '<td class="q-num">' + r.win.toFixed(0) + '%</td>' +
-            '<td class="q-num"><b>' + (r.value == null ? '--' : r.value.toFixed(2)) + '</b></td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<p class="q-note mt-2">性价比 = 推演出来的未来 1 年中位年化 ÷ 年化波动，越高说明「同样的波动换来的收益越多」。' +
-        '它完全来自历史数据，<strong>不代表推荐买入，也不构成任何投资建议</strong>。</p>';
+      paintRank();
     });
   }
 
@@ -530,6 +588,10 @@
       if (e.target.closest('[data-q-sim-run]')) { run(); return; }
       if (e.target.closest('[data-q-sim-first]')) { pickDefault(); save(); run(); return; }
       if (e.target.closest('[data-q-sim-rank-btn]')) { renderRank(); return; }
+      var rs = e.target.closest('[data-q-rank-sort]');
+      if (rs) { rankState.sort = rs.dataset.qRankSort; paintRank(); return; }
+      var rk = e.target.closest('[data-q-rank-kind]');
+      if (rk) { rankState.kind = rk.dataset.qRankKind; paintRank(); return; }
       var pick = e.target.closest('[data-q-sim-pick]');
       if (pick) {
         state.mode = pick.dataset.qSimKind === 'fund' ? 'fund' : 'stock';

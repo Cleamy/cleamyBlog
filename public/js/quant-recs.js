@@ -706,7 +706,7 @@
 
   /* ——— 股票排行：新浪行情中心（带 CORS，GBK 需解码） ——— */
   var STOCK_RANK_SORTS = [
-    ['changepercent', '涨幅榜', 0], ['changepercent_asc', '跌幅榜', 1], ['marketcap', '市值榜', 0],
+    ['changepercent', '涨幅榜', 0], ['changepercent_asc', '跌幅榜', 1], ['mktcap', '市值榜', 0],
     ['per_asc', '低市盈率', 1], ['turnoverratio', '换手率', 0], ['amount', '成交额', 0],
   ];
   var STOCK_BOARDS = [
@@ -724,11 +724,9 @@
     if (m === 'sz') return '0.' + code;
     return '';
   }
-  function fetchStockRank(node, sortKey) {
-    var meta = STOCK_RANK_SORTS.filter(function (x) { return x[0] === sortKey; })[0] || STOCK_RANK_SORTS[0];
-    var field = meta[0].replace(/_asc$/, '');
+  function fetchStockRankPage(node, field, asc, page) {
     var url = 'https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData' +
-      '?page=1&num=60&sort=' + field + '&asc=' + meta[2] + '&node=' + node + '&symbol=&_s_r_a=init';
+      '?page=' + page + '&num=60&sort=' + field + '&asc=' + asc + '&node=' + node + '&symbol=&_s_r_a=init';
     return fetch(url).then(function (r) { return r.arrayBuffer(); }).then(decodeGbk).then(function (txt) {
       var list = JSON.parse(txt) || [];
       return list.map(function (it) {
@@ -741,6 +739,48 @@
         };
       }).filter(function (x) { return x.code && x.price != null; });
     }).catch(function () { return []; });
+  }
+  /* 新浪按市盈率升序会把亏损股排在最前面（要翻到二十多页之后才出现正数），
+   * 所以先粗扫找到第一页有正市盈率的，再从那一页附近取数，剔掉亏损股重新排。 */
+  function fetchLowPe(node) {
+    var probes = [1, 5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
+    var found = 0;
+    var chain = Promise.resolve();
+    probes.forEach(function (pg) {
+      chain = chain.then(function () {
+        if (found) return null;
+        return fetchStockRankPage(node, 'per', 1, pg).then(function (list) {
+          if (!list.length || list.some(function (r) { return r.pe != null && r.pe > 0; })) found = pg;
+          return null;
+        });
+      });
+    });
+    return chain.then(function () {
+      if (!found) return [];
+      var start = Math.max(1, found - 1);
+      return Promise.all([start, start + 1, start + 2].map(function (pg) {
+        return fetchStockRankPage(node, 'per', 1, pg);
+      })).then(function (parts) {
+        var seen = {};
+        var all = [];
+        parts.forEach(function (list) {
+          list.forEach(function (r) {
+            if (seen[r.code]) return;
+            seen[r.code] = 1;
+            all.push(r);
+          });
+        });
+        return all.filter(function (r) { return r.pe != null && r.pe > 0; })
+          .sort(function (a, b) { return a.pe - b.pe; })
+          .slice(0, 60);
+      });
+    });
+  }
+  function fetchStockRank(node, sortKey) {
+    var meta = STOCK_RANK_SORTS.filter(function (x) { return x[0] === sortKey; })[0] || STOCK_RANK_SORTS[0];
+    var field = meta[0].replace(/_asc$/, '');
+    if (meta[0] === 'per_asc') return fetchLowPe(node);
+    return fetchStockRankPage(node, field, meta[2], 1);
   }
 
   var recsState = {
