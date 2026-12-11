@@ -219,6 +219,37 @@
       '这些都是事后统计，<strong>未来不一定重复，不构成任何投资建议</strong>。</p>';
   }
 
+  /* ————————————————— 价格位置（近五年区间） ————————————————— */
+  function renderPosition(box, bars) {
+    if (!bars || bars.length < 60) { box.innerHTML = '<div class="q-na">历史数据不够，算不出价格位置。</div>'; return; }
+    var c = bars.map(function (b) { return b.c; });
+    var last = c[c.length - 1];
+    var hi = Math.max.apply(null, c);
+    var lo = Math.min.apply(null, c);
+    var hiD = bars[c.indexOf(hi)].d;
+    var loD = bars[c.indexOf(lo)].d;
+    var pos = hi > lo ? (last - lo) / (hi - lo) * 100 : 50;
+    var fromHi = (last / hi - 1) * 100;
+    var fromLo = (last / lo - 1) * 100;
+    var items = [
+      ['最新收盘', fmt(last, 3), ''],
+      ['区间最高', fmt(hi, 3) + '（' + hiD + '）', ''],
+      ['区间最低', fmt(lo, 3) + '（' + loD + '）', ''],
+      ['在区间里的位置', pos.toFixed(1) + '%', ''],
+      ['距最高', sign(fromHi) + '%', cls(fromHi)],
+      ['距最低', '+' + fromLo.toFixed(1) + '%', 'q-up'],
+    ];
+    box.innerHTML = '<div class="q-d-grid q-d-grid-6">' + items.map(function (it) {
+      return '<div class="q-d-item"><span class="q-d-label">' + it[0] + '</span><span class="q-d-val ' + it[2] + '">' + it[1] + '</span></div>';
+    }).join('') + '</div>' +
+      '<div class="q-posbar mt-2"><i style="left:' + pos.toFixed(1) + '%"></i></div>' +
+      '<div class="q-posbar-ax"><span>最低 ' + fmt(lo, 2) + '</span><span>最高 ' + fmt(hi, 2) + '</span></div>' +
+      '<p class="q-note mt-2">位置 =（现价 − 区间最低）÷（区间最高 − 区间最低）。' +
+      '接近 100% 说明它在近五年的高位，接近 0% 说明在低位——<strong>位置高低本身不是买卖理由</strong>，' +
+      '强势股可以长期趴在高位，弱势股也可以一直创新低。区间用的是未复权收盘价，' +
+      '<strong>不构成任何投资建议</strong>。</p>';
+  }
+
   /* ————————————————— 信号历史验证（事件研究） ————————————————— */
   function indicators(bars) {
     var n = bars.length;
@@ -379,14 +410,16 @@
     var mBox = $('[data-q-d-month]');
     var rBox = $('[data-q-d-risk]');
     var eBox = $('[data-q-d-event]');
-    if (!id || !mBox || !rBox || !eBox) return;
+    var pBox = $('[data-q-d-pos]');
+    if (!id || !mBox || !rBox || !eBox || !pBox) return;
     if (state.id === id && state.done) return;
     state.id = id;
     state.done = false;
-    mBox.innerHTML = rBox.innerHTML = eBox.innerHTML = '<div class="q-na">正在加载长历史（约五年）…</div>';
+    mBox.innerHTML = rBox.innerHTML = eBox.innerHTML = pBox.innerHTML = '<div class="q-na">正在加载长历史（约五年）…</div>';
     Promise.all([longBars(id), longBars(BENCH)]).then(function (res) {
       if ((API.detailIdOf ? API.detailIdOf() : null) !== id) return;
       state.done = true;
+      renderPosition(pBox, res[0]);
       renderMonth(mBox, res[0]);
       renderRisk(rBox, res[0], res[1]);
       renderEvent(eBox, res[0]);
@@ -394,7 +427,7 @@
   }
 
   function boot() {
-    if (!$('[data-q-d-month]')) return;
+    if (!$('[data-q-d-month]') || !$('[data-q-d-pos]')) return;
     var modal = $('[data-q-detail-modal]');
     if (modal && window.MutationObserver) {
       new MutationObserver(function () { if (!modal.hidden) render(); })

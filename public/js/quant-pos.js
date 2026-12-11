@@ -22,7 +22,10 @@
   var fresh = {};
   var clearArmed = false;
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch (e) {} }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch (e) {}
+    try { document.dispatchEvent(new CustomEvent('quant-pos-change')); } catch (e) {}
+  }
 
   function refresh() {
     var ids = pos.map(function (p) { return p.id; });

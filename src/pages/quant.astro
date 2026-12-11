@@ -409,6 +409,8 @@ const STOCK_BOARDS = [
             </div>
           </div>
           <div class="mt-3" data-q-pos></div>
+          <h4 class="q-fd-h mt-4">组合风险体检</h4>
+          <div data-q-pos-risk></div>
         </div>
         <p class="q-note mt-3">
           把真实持仓记在这台电脑的浏览器里（不上传），按最新价算市值、浮动盈亏、今日盈亏、每只的仓位占比和集中度。
@@ -553,6 +555,47 @@ const STOCK_BOARDS = [
         </p>
       </section>
 
+      <!-- ——— 组合回测 ——— -->
+      <section class="mb-10" data-q-pbt-root>
+        <div class="q-head">
+          <h2 class="font-hand text-2xl text-accent">组合回测</h2>
+        </div>
+        <div class="paper-card p-4 md:p-5 lively-skip">
+          <div class="q-controls">
+            <div class="q-search-wrap">
+              <input type="search" class="tool-input" data-q-pbt-search placeholder="搜股票 / 指数名称或代码加进来（最多 6 只）" autocomplete="off" />
+              <div class="q-suggest" data-q-pbt-suggest hidden></div>
+            </div>
+            <label class="q-sim-field">
+              <span>再平衡</span>
+              <select class="tool-input" data-q-pbt-freq></select>
+            </label>
+            <label class="q-sim-field">
+              <span>手续费</span>
+              <input type="number" class="tool-input" data-q-pbt-fee min="0" step="0.0001" />
+            </label>
+            <label class="q-sim-field">
+              <span>本金（元）</span>
+              <input type="number" class="tool-input" data-q-pbt-cash min="1000" step="1000" />
+            </label>
+            <label class="q-sim-field">
+              <span>区间</span>
+              <select class="tool-input" data-q-pbt-range></select>
+            </label>
+            <button type="button" class="tool-btn" data-q-pbt-run>重新回测</button>
+            <button type="button" class="tool-btn" data-q-pbt-watch>用自选股</button>
+            <button type="button" class="tool-btn" data-q-pbt-pos>用我的持仓</button>
+          </div>
+          <div class="q-cmp-selected mt-2" data-q-pbt-picks></div>
+          <div class="mt-3" data-q-pbt-result></div>
+        </div>
+        <p class="q-note mt-3">
+          把几只标的按等权放在一起，定期再平衡回等权，和「买了就不动」以及沪深300 放在一起比。
+          它回答的是「我这套股票长期拿着到底行不行」，而不是「明天买哪只」。
+          <strong>历史回测不代表未来收益，也不构成任何投资建议</strong>。
+        </p>
+      </section>
+
       <!-- ——— 策略回测 ——— -->
       <section class="mb-10" data-q-bt-root>
         <div class="q-head">
@@ -667,6 +710,8 @@ const STOCK_BOARDS = [
         <div data-q-d-signals></div>
         <h4 class="q-fd-h mt-4">信号历史验证（这类信号出现后通常怎么走）</h4>
         <div data-q-d-event></div>
+        <h4 class="q-fd-h mt-4">价格位置（近 5 年区间）</h4>
+        <div data-q-d-pos></div>
         <h4 class="q-fd-h mt-4">月度收益（年 × 月）</h4>
         <div data-q-d-month></div>
         <h4 class="q-fd-h mt-4">长期风险指标（近 5 年）</h4>
@@ -744,6 +789,8 @@ const STOCK_BOARDS = [
   <script src={`${base}/js/quant-extra.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-lab.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-pos.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-posrisk.js?v=${assetVer}`} defer></script>
+  <script src={`${base}/js/quant-pbt.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-sim.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-screen.js?v=${assetVer}`} defer></script>
   <script src={`${base}/js/quant-bt.js?v=${assetVer}`} defer></script>
@@ -2290,6 +2337,32 @@ const STOCK_BOARDS = [
 
     :global(.q-warn) {
       color: #b4451f;
+    }
+
+    /* ——— 价格位置条 ——— */
+    :global(.q-posbar) {
+      position: relative;
+      height: 0.5rem;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(30, 132, 73, 0.35), rgba(192, 57, 43, 0.35));
+    }
+
+    :global(.q-posbar i) {
+      position: absolute;
+      top: -0.25rem;
+      width: 0.3rem;
+      height: 1rem;
+      margin-left: -0.15rem;
+      border-radius: 2px;
+      background: var(--color-accent);
+    }
+
+    :global(.q-posbar-ax) {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.3rem;
+      font-size: 11px;
+      color: var(--color-text-secondary);
     }
 
     /* ——— 条件选股 ——— */
