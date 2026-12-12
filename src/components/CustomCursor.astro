@@ -1,22 +1,37 @@
 ---
 /**
- * 三形态自定义鼠标光标
- * - 默认：Cai（文字左上角带一个三角形）
- * - 悬停输入框 / 文本域 / 可编辑区：Ze，并闪烁
- * - 悬停按钮 / 链接 / 可点击元素：Bin
- * 仅在精确指针（鼠标）设备启用；触摸设备保留原生光标。
+ * 自定义鼠标光标 + 右键面板
+ * 光标：经典鼠标箭头（三角形指针）+ 文字
+ * - 默认 Cai / 输入框 Ze（闪烁）/ 按钮 Bin
+ * 右键：接管系统右键菜单，显示自定义面板，全程不露出原生光标
+ * 仅精确指针设备启用；触摸设备保留原生交互
  */
 ---
 
 <div class="cc" data-mode="cai" aria-hidden="true">
-  <span class="cc-arrow"></span>
+  <svg class="cc-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <path d="M3 2 L3 19 L8.2 14.2 L11.6 21.5 L14.8 20 L11.4 12.9 L19.5 12.9 Z"></path>
+  </svg>
   <span class="cc-text">Cai</span>
+</div>
+
+<div class="cmenu" id="ccMenu" role="menu" aria-hidden="true">
+  <div class="cmenu-head"><span class="cmenu-dot"></span>CAI 菜单</div>
+  <button class="cmenu-item" data-act="back" role="menuitem"><span class="cmenu-ico">←</span>返回上一页</button>
+  <button class="cmenu-item" data-act="top" role="menuitem"><span class="cmenu-ico">↑</span>回到顶部</button>
+  <button class="cmenu-item" data-act="refresh" role="menuitem"><span class="cmenu-ico">↻</span>刷新页面</button>
+  <button class="cmenu-item" data-act="search" role="menuitem"><span class="cmenu-ico">⌕</span>站内搜索</button>
+  <div class="cmenu-sep"></div>
+  <button class="cmenu-item" data-act="theme" role="menuitem"><span class="cmenu-ico">◐</span>切换明暗</button>
+  <button class="cmenu-item" data-act="copy" role="menuitem"><span class="cmenu-ico">⧉</span>复制当前链接</button>
 </div>
 
 <style is:global>
   @media (pointer: fine) {
     html.cc-active,
-    html.cc-active * {
+    html.cc-active *,
+    html.cc-active *::before,
+    html.cc-active *::after {
       cursor: none !important;
     }
   }
@@ -44,27 +59,37 @@
     opacity: 0 !important;
   }
 
-  /* 左上角三角形（指向左上的指针） */
+  /* 经典鼠标箭头：三角形指针，尖端在左上 */
   .cc-arrow {
     display: block;
-    width: 13px;
-    height: 13px;
-    flex: 0 0 13px;
-    margin-top: 2px;
-    background: var(--cc-color);
-    clip-path: polygon(0 0, 100% 26%, 26% 100%);
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    filter: drop-shadow(1px 1px 0 rgba(255, 255, 255, 0.9));
+  }
+  .cc-arrow path {
+    fill: var(--cc-color);
+    stroke: rgba(255, 255, 255, 0.9);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  .dark .cc-arrow {
+    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.6));
+  }
+  .dark .cc-arrow path {
+    stroke: rgba(0, 0, 0, 0.8);
   }
 
-  /* 纯文字，无背景无圆角 */
+  /* 文字附着在箭头右侧偏下 */
   .cc-text {
     color: var(--cc-color);
-    font: 700 15px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font: 700 14px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     letter-spacing: 0.04em;
-    margin-left: 3px;
-    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
+    margin: 9px 0 0 1px;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
   }
   .dark .cc-text {
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   }
 
   /* Ze：输入框，闪烁 */
@@ -100,6 +125,81 @@
       animation-duration: 1.6s;
     }
   }
+
+  /* ========== 右键面板 ========== */
+  .cmenu {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 2147483646;
+    width: 186px;
+    padding: 6px;
+    background: var(--color-surface, #fdfbf5);
+    border: 1px solid var(--color-border, #e2dccb);
+    border-radius: 8px;
+    box-shadow: 4px 6px 0 rgba(0, 0, 0, 0.05), 12px 16px 32px rgba(0, 0, 0, 0.16);
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.96);
+    transform-origin: top left;
+    transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s;
+    box-sizing: border-box;
+  }
+  .cmenu.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+  }
+  .cmenu-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 8px 8px;
+    font: 700 11px/1 ui-monospace, monospace;
+    letter-spacing: 0.12em;
+    color: var(--color-accent, #9c6b4a);
+    border-bottom: 1px dashed var(--color-border, #e2dccb);
+    margin-bottom: 4px;
+  }
+  .cmenu-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-accent, #9c6b4a);
+  }
+  .cmenu-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 9px;
+    font-size: 13px;
+    color: var(--color-text, #2b2620);
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    text-align: left;
+  }
+  .cmenu-item:hover,
+  .cmenu-item:focus-visible {
+    background: color-mix(in srgb, var(--color-accent, #9c6b4a) 12%, transparent);
+    color: var(--color-accent, #9c6b4a);
+    outline: none;
+  }
+  .cmenu-ico {
+    width: 16px;
+    text-align: center;
+    font-size: 14px;
+    opacity: 0.75;
+  }
+  .cmenu-sep {
+    height: 1px;
+    background: var(--color-border, #e2dccb);
+    margin: 4px 4px;
+  }
+  .dark .cmenu {
+    background: #26231e;
+  }
 </style>
 
 <script>
@@ -111,6 +211,7 @@
     const cc = document.querySelector('.cc') as HTMLElement | null;
     if (!cc) return;
     const textEl = cc.querySelector('.cc-text') as HTMLElement;
+    const menu = document.getElementById('ccMenu') as HTMLElement | null;
 
     document.documentElement.classList.add('cc-active');
 
@@ -150,25 +251,78 @@
       }
     };
 
-    document.addEventListener('mouseover', (e) => {
-      const t = e.target as Element | null;
-      if (!t || !t.closest) return;
-      if (t.closest('input, textarea, select, [contenteditable="true"]')) {
+    const classify = (t: Element | null) => {
+      if (!t || !t.closest) {
+        setMode('cai', 'Cai');
+        return;
+      }
+      if (t.closest('.cmenu')) {
+        setMode('bin', 'Bin');
+      } else if (t.closest('input, textarea, select, [contenteditable="true"]')) {
         setMode('ze', 'Ze');
       } else if (
-        t.closest(
-          'button, a, [role="button"], input[type="submit"], input[type="button"], .btn'
-        )
+        t.closest('button, a, [role="button"], input[type="submit"], input[type="button"], .btn')
       ) {
         setMode('bin', 'Bin');
       } else {
         setMode('cai', 'Cai');
       }
-    });
+    };
+
+    document.addEventListener('mouseover', (e) => classify(e.target as Element));
 
     document.addEventListener('mouseleave', () => cc.classList.add('cc-hidden'));
     document.addEventListener('mouseenter', () => {
       if (started) cc.classList.remove('cc-hidden');
+    });
+
+    // ===== 右键面板 =====
+    const closeMenu = () => {
+      menu?.classList.remove('is-open');
+      menu?.setAttribute('aria-hidden', 'true');
+    };
+
+    document.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (!menu) return;
+      const x = Math.min(e.clientX, window.innerWidth - 200);
+      const y = Math.min(e.clientY, window.innerHeight - 300);
+      menu.style.left = `${Math.max(4, x)}px`;
+      menu.style.top = `${Math.max(4, y)}px`;
+      menu.classList.add('is-open');
+      menu.setAttribute('aria-hidden', 'false');
+      setMode('bin', 'Bin');
+    });
+
+    document.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && menu && !menu.contains(e.target as Node)) closeMenu();
+    });
+
+    // Esc / 滚动关闭
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMenu();
+    });
+    window.addEventListener('scroll', closeMenu, { passive: true });
+
+    // 菜单动作
+    menu?.querySelectorAll<HTMLElement>('.cmenu-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        const act = item.dataset.act;
+        closeMenu();
+        if (act === 'back') window.history.back();
+        else if (act === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+        else if (act === 'refresh') window.location.reload();
+        else if (act === 'search') {
+          const btn = document.querySelector<HTMLElement>('[data-search], #searchToggle, .search-toggle');
+          btn?.click();
+        } else if (act === 'theme') {
+          const toggle = document.querySelector<HTMLElement>('[data-theme-toggle]');
+          toggle?.click();
+        } else if (act === 'copy') {
+          const url = window.location.href;
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
+        }
+      });
     });
   })();
 </script>
