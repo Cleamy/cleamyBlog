@@ -1,19 +1,19 @@
 ---
 /**
  * 三形态自定义鼠标光标
- * - 默认：Cai，左上角带一个三角形
+ * - 默认：Cai（文字左上角带一个三角形）
  * - 悬停输入框 / 文本域 / 可编辑区：Ze，并闪烁
  * - 悬停按钮 / 链接 / 可点击元素：Bin
- * 仅在精确指针（鼠标）设备启用；触摸设备保留原生光标，不影响可用性。
+ * 仅在精确指针（鼠标）设备启用；触摸设备保留原生光标。
  */
 ---
 
 <div class="cc" data-mode="cai" aria-hidden="true">
-  <div class="cc-tag"><span class="cc-text">Cai</span></div>
+  <span class="cc-arrow"></span>
+  <span class="cc-text">Cai</span>
 </div>
 
 <style is:global>
-  /* 有鼠标时隐藏原生光标 */
   @media (pointer: fine) {
     html.cc-active,
     html.cc-active * {
@@ -22,7 +22,7 @@
   }
 
   .cc {
-    --cc-bg: var(--color-accent);
+    --cc-color: var(--color-accent);
     position: fixed;
     left: 0;
     top: 0;
@@ -32,6 +32,8 @@
     transform: translate3d(-300px, -300px, 0);
     transition: opacity 0.18s ease;
     will-change: transform;
+    display: flex;
+    align-items: flex-start;
   }
 
   html.cc-active .cc {
@@ -42,40 +44,35 @@
     opacity: 0 !important;
   }
 
-  .cc-tag {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 50px;
-    height: 28px;
-    margin: 4px 0 0 4px;
-    padding: 0 9px;
-    background: var(--cc-bg);
-    color: #fff;
-    border-radius: 3px 7px 7px 7px;
-    font: 700 12.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    letter-spacing: 0.06em;
-    box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.14), 6px 8px 14px rgba(0, 0, 0, 0.12);
-    transition: background 0.15s ease, transform 0.15s ease;
+  /* 左上角三角形（指向左上的指针） */
+  .cc-arrow {
+    display: block;
+    width: 13px;
+    height: 13px;
+    flex: 0 0 13px;
+    margin-top: 2px;
+    background: var(--cc-color);
+    clip-path: polygon(0 0, 100% 26%, 26% 100%);
   }
 
-  /* 左上角三角形 */
-  .cc-tag::before {
-    content: '';
-    position: absolute;
-    left: 3px;
-    top: -5px;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 6px solid var(--cc-bg);
+  /* 纯文字，无背景无圆角 */
+  .cc-text {
+    color: var(--cc-color);
+    font: 700 15px/1.1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.04em;
+    margin-left: 3px;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
+  }
+  .dark .cc-text {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
   }
 
   /* Ze：输入框，闪烁 */
   .cc[data-mode='ze'] {
-    --cc-bg: #3f7fb5;
+    --cc-color: #3f7fb5;
   }
-  .cc[data-mode='ze'] .cc-tag {
+  .cc[data-mode='ze'] .cc-arrow,
+  .cc[data-mode='ze'] .cc-text {
     animation: cc-blink 0.68s steps(1, end) infinite;
   }
   @keyframes cc-blink {
@@ -85,27 +82,21 @@
     }
     56%,
     100% {
-      opacity: 0.28;
+      opacity: 0.25;
     }
   }
 
   /* Bin：按钮 / 可点击 */
   .cc[data-mode='bin'] {
-    --cc-bg: #2b2620;
+    --cc-color: #2b2620;
   }
-  .cc[data-mode='bin'] .cc-tag {
-    transform: scale(1.1);
-  }
-
   .dark .cc[data-mode='bin'] {
-    --cc-bg: #d8cbb3;
-  }
-  .dark .cc[data-mode='bin'] .cc-tag {
-    color: #2b2620;
+    --cc-color: #efe3c8;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .cc[data-mode='ze'] .cc-tag {
+    .cc[data-mode='ze'] .cc-arrow,
+    .cc[data-mode='ze'] .cc-text {
       animation-duration: 1.6s;
     }
   }
@@ -113,11 +104,8 @@
 
 <script>
   (() => {
-    // 防止热更新重复绑定
     if ((window as any).__ccInit) return;
     (window as any).__ccInit = true;
-
-    // 仅在有鼠标的精确指针设备启用
     if (!window.matchMedia('(pointer: fine)').matches) return;
 
     const cc = document.querySelector('.cc') as HTMLElement | null;
@@ -132,7 +120,6 @@
     let cy = ty;
     let started = false;
 
-    // 平滑跟随
     document.addEventListener(
       'mousemove',
       (e) => {
@@ -163,7 +150,6 @@
       }
     };
 
-    // 根据悬停目标切换形态
     document.addEventListener('mouseover', (e) => {
       const t = e.target as Element | null;
       if (!t || !t.closest) return;
