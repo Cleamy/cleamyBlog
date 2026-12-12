@@ -455,6 +455,47 @@
   );
 }
 
+/* 408 习题答案折叠 */
+.prose-blog details {
+  margin: 1rem 0 1.4rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
+}
+.prose-blog details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--color-accent);
+  list-style: none;
+  user-select: none;
+}
+.prose-blog details > summary::-webkit-details-marker {
+  display: none;
+}
+.prose-blog details > summary::before {
+  content: '▸ ';
+  display: inline-block;
+  transition: transform 0.15s;
+}
+.prose-blog details[open] > summary::before {
+  content: '▾ ';
+}
+.prose-blog details[open] > summary {
+  margin-bottom: 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--color-border);
+}
+
+/* KaTeX 显示公式不溢出 */
+.prose-blog .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.3rem 0;
+}
+
 .prose-blog strong {
   font-weight: 700;
   background: linear-gradient(transparent 60%, rgba(156, 107, 74, 0.18) 60%);
