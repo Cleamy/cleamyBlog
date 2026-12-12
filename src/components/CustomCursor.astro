@@ -1,0 +1,188 @@
+---
+/**
+ * 三形态自定义鼠标光标
+ * - 默认：Cai，左上角带一个三角形
+ * - 悬停输入框 / 文本域 / 可编辑区：Ze，并闪烁
+ * - 悬停按钮 / 链接 / 可点击元素：Bin
+ * 仅在精确指针（鼠标）设备启用；触摸设备保留原生光标，不影响可用性。
+ */
+---
+
+<div class="cc" data-mode="cai" aria-hidden="true">
+  <div class="cc-tag"><span class="cc-text">Cai</span></div>
+</div>
+
+<style is:global>
+  /* 有鼠标时隐藏原生光标 */
+  @media (pointer: fine) {
+    html.cc-active,
+    html.cc-active * {
+      cursor: none !important;
+    }
+  }
+
+  .cc {
+    --cc-bg: var(--color-accent);
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 2147483647;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate3d(-300px, -300px, 0);
+    transition: opacity 0.18s ease;
+    will-change: transform;
+  }
+
+  html.cc-active .cc {
+    opacity: 1;
+  }
+
+  .cc.cc-hidden {
+    opacity: 0 !important;
+  }
+
+  .cc-tag {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 50px;
+    height: 28px;
+    margin: 4px 0 0 4px;
+    padding: 0 9px;
+    background: var(--cc-bg);
+    color: #fff;
+    border-radius: 3px 7px 7px 7px;
+    font: 700 12.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.06em;
+    box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.14), 6px 8px 14px rgba(0, 0, 0, 0.12);
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+
+  /* 左上角三角形 */
+  .cc-tag::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: -5px;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-bottom: 6px solid var(--cc-bg);
+  }
+
+  /* Ze：输入框，闪烁 */
+  .cc[data-mode='ze'] {
+    --cc-bg: #3f7fb5;
+  }
+  .cc[data-mode='ze'] .cc-tag {
+    animation: cc-blink 0.68s steps(1, end) infinite;
+  }
+  @keyframes cc-blink {
+    0%,
+    55% {
+      opacity: 1;
+    }
+    56%,
+    100% {
+      opacity: 0.28;
+    }
+  }
+
+  /* Bin：按钮 / 可点击 */
+  .cc[data-mode='bin'] {
+    --cc-bg: #2b2620;
+  }
+  .cc[data-mode='bin'] .cc-tag {
+    transform: scale(1.1);
+  }
+
+  .dark .cc[data-mode='bin'] {
+    --cc-bg: #d8cbb3;
+  }
+  .dark .cc[data-mode='bin'] .cc-tag {
+    color: #2b2620;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cc[data-mode='ze'] .cc-tag {
+      animation-duration: 1.6s;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    // 防止热更新重复绑定
+    if ((window as any).__ccInit) return;
+    (window as any).__ccInit = true;
+
+    // 仅在有鼠标的精确指针设备启用
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+
+    const cc = document.querySelector('.cc') as HTMLElement | null;
+    if (!cc) return;
+    const textEl = cc.querySelector('.cc-text') as HTMLElement;
+
+    document.documentElement.classList.add('cc-active');
+
+    let tx = -300;
+    let ty = -300;
+    let cx = tx;
+    let cy = ty;
+    let started = false;
+
+    // 平滑跟随
+    document.addEventListener(
+      'mousemove',
+      (e) => {
+        tx = e.clientX;
+        ty = e.clientY;
+        if (!started) {
+          cx = tx;
+          cy = ty;
+          started = true;
+          cc.classList.remove('cc-hidden');
+        }
+      },
+      { passive: true }
+    );
+
+    const render = () => {
+      cx += (tx - cx) * 0.22;
+      cy += (ty - cy) * 0.22;
+      cc.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+      requestAnimationFrame(render);
+    };
+    requestAnimationFrame(render);
+
+    const setMode = (mode: string, label: string) => {
+      if (cc.dataset.mode !== mode) {
+        cc.dataset.mode = mode;
+        textEl.textContent = label;
+      }
+    };
+
+    // 根据悬停目标切换形态
+    document.addEventListener('mouseover', (e) => {
+      const t = e.target as Element | null;
+      if (!t || !t.closest) return;
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) {
+        setMode('ze', 'Ze');
+      } else if (
+        t.closest(
+          'button, a, [role="button"], input[type="submit"], input[type="button"], .btn'
+        )
+      ) {
+        setMode('bin', 'Bin');
+      } else {
+        setMode('cai', 'Cai');
+      }
+    });
+
+    document.addEventListener('mouseleave', () => cc.classList.add('cc-hidden'));
+    document.addEventListener('mouseenter', () => {
+      if (started) cc.classList.remove('cc-hidden');
+    });
+  })();
+</script>
